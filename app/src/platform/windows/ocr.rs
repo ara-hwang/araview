@@ -91,7 +91,7 @@ fn convert_line(line: &WinOcrLine, tag: &str) -> windows::core::Result<Option<Oc
         };
         rect = Some(rect.map_or(word_rect, |acc| acc.union(word_rect)));
         words.push(OcrWord {
-            text: word.Text()?.to_string(),
+            text: word.Text()?.to_string_lossy(),
             rect: word_rect,
         });
     }
@@ -101,7 +101,7 @@ fn convert_line(line: &WinOcrLine, tag: &str) -> windows::core::Result<Option<Oc
     let text = if joins_words_without_spaces(tag) {
         words.iter().map(|word| word.text.as_str()).collect()
     } else {
-        line.Text()?.to_string()
+        line.Text()?.to_string_lossy()
     };
     Ok(Some(OcrLine {
         text,
@@ -121,7 +121,7 @@ impl OcrEngine for SystemOcr {
             let tag = language
                 .LanguageTag()
                 .map_err(|e| winrt("Failed to read OCR language", e))?;
-            tags.push(tag.to_string());
+            tags.push(tag.to_string_lossy());
         }
         Ok(tags)
     }
