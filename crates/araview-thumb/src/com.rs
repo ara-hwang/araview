@@ -10,10 +10,10 @@
 //! Every cross-ABI entry point is wrapped in `catch_unwind`: a panic in
 //! the decoder must surface as `E_FAIL`, never as UB inside Explorer.
 
-use std::cell::RefCell;
 use std::ffi::c_void;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use windows::core::{implement, IUnknown, Interface, Ref, Result, BOOL, GUID, PCWSTR};
 use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, E_FAIL, E_INVALIDARG, E_POINTER};
@@ -47,15 +47,31 @@ enum InitState {
     #[default]
     Empty,
     Path(PathBuf),
-    Stream(IStream),
+    Stream(ApartmentStream),
 }
+
+/// The `IStream` handed to `Initialize`, owned by the provider.
+///
+/// windows-core 0.101 requires `#[implement]` state to be `Send + Sync`, and a
+/// COM interface pointer is neither. The provider is registered with
+/// `ThreadingModel=Apartment` and opts out of agility (`Agile = false`), so COM
+/// creates it in one STA and marshals every call and the final `Release` from
+/// other apartments back to that thread. The stream is therefore only touched
+/// on its owning thread.
+struct ApartmentStream(IStream);
+
+// SAFETY: see `ApartmentStream`: apartment threading without `IAgileObject`
+// keeps every use of the wrapped interface on the STA that created the provider.
+unsafe impl Send for ApartmentStream {}
+// SAFETY: as above; the surrounding `Mutex` also serializes access.
+unsafe impl Sync for ApartmentStream {}
 
 impl InitState {
     fn duplicate(&self) -> InitState {
         match self {
             InitState::Empty => InitState::Empty,
             InitState::Path(p) => InitState::Path(p.clone()),
-            InitState::Stream(s) => InitState::Stream(s.clone()),
+            InitState::Stream(s) => InitState::Stream(ApartmentStream(s.0.clone())),
         }
     }
 }
@@ -211,16 +227,30 @@ impl IClassFactory_Impl for ThumbClassFactory_Impl {
 // PsdThumbProvider
 // =============================================================================
 
-#[implement(IThumbnailProvider, IInitializeWithStream, IInitializeWithFile)]
+// Not agile: the provider holds an apartment-bound `IStream` (see `ApartmentStream`).
+#[implement(
+    IThumbnailProvider,
+    IInitializeWithStream,
+    IInitializeWithFile,
+    Agile = false
+)]
 #[derive(Default)]
 pub struct PsdThumbProvider {
-    state: RefCell<InitState>,
+    state: Mutex<InitState>,
+}
+
+impl PsdThumbProvider {
+    /// A panic inside `catch_unwind` can poison the lock; the state is still a
+    /// plain value, so keep using it rather than failing every later call.
+    fn state(&self) -> MutexGuard<'_, InitState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 impl IInitializeWithStream_Impl for PsdThumbProvider_Impl {
     fn Initialize(&self, pstream: Ref<'_, IStream>, _grfmode: u32) -> Result<()> {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if !matches!(*self.this.state.borrow(), InitState::Empty) {
+            if !matches!(*self.state(), InitState::Empty) {
                 return Err(windows::core::Error::from_hresult(windows::core::HRESULT(
                     0x800704df_u32 as i32,
                 )));
@@ -228,7 +258,7 @@ impl IInitializeWithStream_Impl for PsdThumbProvider_Impl {
             let stream = pstream
                 .cloned()
                 .ok_or_else(|| windows::core::Error::from_hresult(E_INVALIDARG))?;
-            *self.this.state.borrow_mut() = InitState::Stream(stream);
+            *self.state() = InitState::Stream(ApartmentStream(stream));
             Ok(())
         }));
         match result {
@@ -241,7 +271,7 @@ impl IInitializeWithStream_Impl for PsdThumbProvider_Impl {
 impl IInitializeWithFile_Impl for PsdThumbProvider_Impl {
     fn Initialize(&self, pszfilepath: &PCWSTR, _grfmode: u32) -> Result<()> {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if !matches!(*self.this.state.borrow(), InitState::Empty) {
+            if !matches!(*self.state(), InitState::Empty) {
                 return Err(windows::core::Error::from_hresult(windows::core::HRESULT(
                     0x800704df_u32 as i32,
                 )));
@@ -252,7 +282,7 @@ impl IInitializeWithFile_Impl for PsdThumbProvider_Impl {
             // SAFETY: per `IInitializeWithFile`, `pszfilepath` is a valid
             // NUL-terminated UTF-16 string owned by the caller for this call.
             let path = unsafe { pszfilepath.to_string() }?;
-            *self.this.state.borrow_mut() = InitState::Path(PathBuf::from(path));
+            *self.state() = InitState::Path(PathBuf::from(path));
             Ok(())
         }));
         match result {
@@ -296,10 +326,10 @@ impl PsdThumbProvider_Impl {
         }
         let cx = cx.clamp(MIN_CX, MAX_CX);
 
-        let state = self.this.state.borrow().duplicate();
+        let state = self.state().duplicate();
         let hbmp = match &state {
             InitState::Stream(stream) => {
-                let file = stream_file(stream)?;
+                let file = stream_file(&stream.0)?;
                 thumbnail_for_path(file.path(), cx)?
             }
             InitState::Path(path) => thumbnail_for_path(path, cx)?,
