@@ -11,6 +11,8 @@ accepted = [
     "IJG",
     "ISC",
     "Apache-2.0 WITH LLVM-exception",
+    # Boost(허용형, OSI 승인). notify 9의 xxhash-rust.
+    "BSL-1.0",
     "MIT",
     "MIT-0",
     # 약한 카피레프트(파일 단위). THIRD_PARTY_LICENSES.md 고지 참고.

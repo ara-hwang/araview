@@ -22,6 +22,8 @@ allow = [
     "IJG",
     "ISC",
     "Apache-2.0 WITH LLVM-exception",
+    # Boost(허용형, OSI 승인). notify 9의 xxhash-rust.
+    "BSL-1.0",
     "LGPL-2.1-only",
     "MIT",
     "MIT-0",
