@@ -2,6 +2,9 @@
 
 ## Deferred display-change notifications
 
+> Upstream `gpui-pre-windows` 0.3.15 ships this change, so the fork no longer
+> carries it. The regression harness below still checks the shipped `set_display`.
+
 - Source: Zed `crates/gpui_windows/src/events.rs`, revision
   [`e5be9608ddd4cb0f2f179e1c0014f0a3a0337260`](https://github.com/zed-industries/zed/blob/e5be9608ddd4cb0f2f179e1c0014f0a3a0337260/crates/gpui_windows/src/events.rs).
 - License: Apache-2.0; the upstream license remains in `LICENSE-APACHE`.
