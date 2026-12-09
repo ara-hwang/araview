@@ -14,10 +14,18 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # araview-thumb pins windows-core to the same minor as `windows`;
-      # bumping it alone (0.100 vs windows 0.62) breaks the thumbnail DLL.
-      - dependency-name: "windows-core"
+      # gpui-kit and gpui-pre-windows are overridden by forks in vendor/ through
+      # [patch.crates-io]. A new upstream minor drops the patches (HDR output,
+      # command palette wheel, dialog focus), so rebase the forks by hand
+      # (vendor/README.md) instead of taking these bumps.
+      - dependency-name: "gpui-kit"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "gpui-pre-windows"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
+      # araview-thumb's #[implement] needs windows-core at the same version as
+      # `windows`, so they always move together.
+      windows:
+        patterns: ["windows", "windows-core"]
       cargo:
         patterns: ["*"]
