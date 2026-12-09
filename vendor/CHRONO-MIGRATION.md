@@ -4,8 +4,8 @@
 `chrono`의 모든 버전이 유지보수 종료됐다고 분류한다. Windows x64에서 쓰는
 경로를 Jiff로 교체하고 `deny.toml`은 그대로 유지한다.
 
-- `gpui-base`와 `gpui-component` 0.9.1: [GPUI Kit #4015](https://github.com/longbridge/gpui-kit/pull/4015)의 달력·시간 입력 변경을 백포트한다. AraView는 이 위젯의 날짜 타입을 직접 사용하지 않는다. `gpui-component`의 기존 AraView 포크는 유지한다.
-- `gpui-pre`와 `gpui-pre-scheduler` 0.3.12: [Zed #67089](https://github.com/zed-industries/zed/pull/67089)의 스케줄러·접근성 시각 변경을 바탕으로 한다. Windows의 `SystemTime`은 100ns 단위이므로 wall clock에는 Jiff `Timestamp`를 써 테스트 시계의 나노초를 보존한다. 단조 시계는 바꾸지 않는다.
+- `gpui-base`와 `gpui-component`: 0.12.0부터 업스트림이 [GPUI Kit #4015](https://github.com/longbridge/gpui-kit/pull/4015)의 Jiff 이전을 포함해 `gpui-base` 포크를 제거했다. `gpui-component`는 AraView 포크(`README.md`)만 남는다.
+- `gpui-pre`와 `gpui-pre-scheduler` 0.3.15(0.3.12에서 다시 적용): [Zed #67089](https://github.com/zed-industries/zed/pull/67089)의 스케줄러·접근성 시각 변경을 바탕으로 한다. Windows의 `SystemTime`은 100ns 단위이므로 wall clock에는 Jiff `Timestamp`를 써 테스트 시계의 나노초를 보존한다. 단조 시계는 바꾸지 않는다.
 - `rawler` 0.8.0: EXIF 날짜와 오프셋만 Jiff로 이전한다. 카메라·렌즈 프로필은 변경하지 않는다. `data/testdata`는 업스트림 RAW 통합 테스트에만 쓰여 포크에 넣지 않는다. 그 테스트를 실행하려면 동일한 0.8.0 배포본에서 복원한다.
 - `trash`는 Jiff로 이전한 정식 5.4 버전을 사용한다. `gpui-fast`는 AraView가 활성화하지 않는 선택 의존성이라 잠금 파일에만 남아 있다. 그 기능을 도입할 경우 호환되는 스케줄러 및 Chrono 제거 버전을 먼저 확인한다.
 
