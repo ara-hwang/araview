@@ -3,25 +3,21 @@
 
 use std::io::Read;
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
 use resvg::tiny_skia::{Pixmap, Transform};
-use resvg::usvg::{fontdb, ImageHrefResolver, Options, Tree};
+use resvg::usvg::{FontdbResolver, ImageHrefResolver, Options, Resolvers, Tree};
 
 use crate::app_error::AppError;
 
 /// 비정상적으로 큰 SVG 입력으로 인한 메모리/연산 폭주를 막는다.
 const MAX_SVG_BYTES: u64 = 32 * 1024 * 1024;
 
-fn system_fonts() -> Arc<fontdb::Database> {
-    static FONTS: OnceLock<Arc<fontdb::Database>> = OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            let mut db = fontdb::Database::new();
-            db.load_system_fonts();
-            Arc::new(db)
-        })
-        .clone()
+/// 시스템 폰트 resolver를 프로세스에서 한 번만 만든다. 폰트 DB는 텍스트가
+/// 처음 폰트를 찾을 때 읽으므로 텍스트 없는 SVG는 폰트 스캔 비용을 내지 않는다.
+fn system_fonts() -> &'static FontdbResolver {
+    static FONTS: OnceLock<FontdbResolver> = OnceLock::new();
+    FONTS.get_or_init(FontdbResolver::system)
 }
 
 /// SVG를 읽어 파스 트리를 만든다. 입력 크기 상한을 적용한다.
@@ -48,18 +44,17 @@ fn parse_tree(path: &Path) -> Result<Tree, AppError> {
     if data.len() as u64 > MAX_SVG_BYTES {
         return Err(AppError::too_large("SVG file is too large"));
     }
-    let options = Options {
-        fontdb: system_fonts(),
+    let resolvers = Resolvers {
         // 외부 href는 로컬 파일을 읽지 않는다. 악성 SVG가 임의 경로의 파일을
         // 통째로 메모리에 올리거나 다른 로컬 SVG를 렌더링하지 못하게 한다.
         // data URI는 입력 크기 상한 안에서 계속 허용한다.
-        image_href_resolver: ImageHrefResolver {
+        image_href: ImageHrefResolver {
             resolve_data: ImageHrefResolver::default_data_resolver(),
-            resolve_string: Box::new(|_, _| None),
+            resolve_string: Box::new(|_, _, _| None),
         },
-        ..Options::default()
+        font: system_fonts(),
     };
-    Tree::from_data(&data, &options)
+    Tree::from_data(&data, &Options::default(), &resolvers)
         .map_err(|e| AppError::corrupt(format!("Failed to parse SVG: {e}")))
 }
 

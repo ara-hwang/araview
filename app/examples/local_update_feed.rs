@@ -31,7 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .to_string_lossy()
         .into_owned();
 
-    let keys = minisign::KeyPair::generate_unencrypted_keypair()?;
+    let keys = minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519)?;
     let signature = minisign::sign(Some(&keys.pk), &keys.sk, Cursor::new(&bytes), None, None)?;
 
     let out = Path::new(out_dir);

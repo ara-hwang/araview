@@ -23,7 +23,7 @@ rawler = "0.8"
 trash = "5.4"
 image = { version = "0.25", default-features = false, features = ["rayon", "bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }
 psd = "0.3"
-resvg = { version = "0.50", default-features = false, features = ["text", "system-fonts"] }
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts"] }
 notify = "9"
 rayon = "1"
 quick-xml = { version = "0.42", features = ["serialize"] }

@@ -755,7 +755,8 @@ mod tests {
     #[test]
     fn installer_signature_rejects_modified_bytes() {
         let bytes = b"installer contents";
-        let keys = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
+        let keys = minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519)
+            .unwrap();
         let signature = minisign::sign(
             Some(&keys.pk),
             &keys.sk,
