@@ -54,7 +54,6 @@ ignore = [
     { id = "RUSTSEC-2024-0384", reason = "instant: 전이 의존성, 대체 대기" },
     { id = "RUSTSEC-2024-0436", reason = "paste: 전이 의존성, 대체 대기" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser: 전이 의존성, 대체 대기" },
-    { id = "RUSTSEC-2026-0206", reason = "rustybuzz: 전이 의존성, 대체 대기" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant: zbus 6 이전 대기" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names: zbus 6 이전 대기" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: zbus 6 이전 대기" },
