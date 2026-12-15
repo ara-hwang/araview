@@ -4,7 +4,7 @@ Radiance HDR(`.hdr`)과 OpenEXR(`.exr`) 같은 고동적 범위 소스를 HDR �
 
 ## 현재 상태(조사 근거)
 
-앱은 gpui-kit 0.9.1을 쓰고, Windows 렌더러는 `gpui-pre-windows 0.3.12`(DirectX 11, 라이브러리 이름 `gpui_windows`)다. gpui-kit 0.9.1은 `gpui-pre-platform`을 거쳐 이 크레이트를 쓰며, 레지스트리에 함께 있는 `gpui-fast-windows`는 쓰지 않는다(`cargo tree -i gpui-pre-windows`). 확인한 코드 상태:
+앱은 GPUI Kit 0.12.0을 쓰고, Windows 렌더러는 AraView가 `vendor/`에 고정한 `gpui-pre-windows 0.3.15` 포크(DirectX 11, 라이브러리 이름 `gpui_windows`)다. 아래 표는 HDR 출력 경로를 포크에 넣기 전(gpui-kit 0.9.1, `gpui-pre-windows 0.3.12`)에 조사한 상태이며, HDR 출력은 실제 HDR 모니터에서 확인한다. GPUI Kit은 `gpui-pre-platform`을 거쳐 이 크레이트를 쓰며, 레지스트리에 함께 있는 `gpui-fast-windows`는 쓰지 않는다(`cargo tree -i gpui-pre-windows`). 확인한 코드 상태:
 
 | 항목 | 상태 | 근거 |
 | --- | --- | --- |

@@ -54,6 +54,17 @@ function Read-Settings {
   }
 }
 
+function Get-FocusedIndex($Settings) {
+  # 포커스가 관찰되지 않으면(비활성 창) 열 때 포커스가 없다고 본다.
+  for ($i = 0; $i -lt $Settings.content.Count; $i++) {
+    $control = $Settings.content[$i]
+    if ($control.PSObject.Properties['states'] -and 'focused' -in $control.states) {
+      return $i
+    }
+  }
+  return -1
+}
+
 function Assert-InBody($Control, $Settings, [string]$Step) {
   # 비활성 창에서는 OS가 focused 상태를 생략할 수 있다.
   if ($Settings.focusObserved -and
@@ -85,14 +96,22 @@ try {
     }
     $name = $settings.tabs[$tab].name
     $count = $settings.content.Count
-    $firstBefore = $settings.content[0].bounds
+    # GPUI Kit 0.12부터 다이얼로그는 열릴 때 첫 컨트롤에 포커스를 준다.
+    # 이미 포커스된 본문 컨트롤이 있으면 첫 Tab은 그다음 컨트롤로 간다.
+    $start = Get-FocusedIndex $settings
+    if ($start -ge 0) {
+      Assert-InBody $settings.content[$start] $settings "$name/열 때 포커스"
+    }
+    $first = $start + 1
+    if ($first -ge $count) { throw "FAIL ${name}: 열 때 포커스가 마지막 본문 컨트롤에 있습니다." }
+    $firstBefore = $settings.content[$first].bounds
     $null = Send-AraViewKey -Spec tab -WaitMs 30
     $firstFocused = Read-Settings
-    Assert-InBody $firstFocused.content[0] $firstFocused "$name/첫 Tab"
-    if ([math]::Abs($firstBefore.y - $firstFocused.content[0].bounds.y) -gt 2) {
-      throw "FAIL $name/Tab: 이미 보이는 첫 항목에서 스크롤했습니다."
+    Assert-InBody $firstFocused.content[$first] $firstFocused "$name/첫 Tab"
+    if ([math]::Abs($firstBefore.y - $firstFocused.content[$first].bounds.y) -gt 2) {
+      throw "FAIL $name/Tab: 이미 보이는 항목에서 스크롤했습니다."
     }
-    for ($i = 1; $i -lt $count; $i++) {
+    for ($i = $first + 1; $i -lt $count; $i++) {
       $null = Send-AraViewKey -Spec tab -WaitMs 30
     }
     $null = Invoke-AraViewRequest -Request @{ cmd = 'wait'; waitMs = 100 }

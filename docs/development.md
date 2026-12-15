@@ -4,7 +4,7 @@
 
 ## 기술 스택
 
-- **앱**: Rust, [GPUI Kit](https://github.com/longbridge/gpui-kit) 0.9(`app`)
+- **앱**: Rust, [GPUI Kit](https://github.com/longbridge/gpui-kit) 0.12(`app`), Windows 백엔드는 AraView가 고정한 `gpui-pre-windows` 0.3.15 포크
 - **공용 코어**: `crates/araview-core`(디코드, 아카이브, 캐시, 썸네일, 파일 작업)
 - **탐색기 썸네일**: `crates/araview-thumb`(COM DLL, Windows 전용)
 - **배포 묶음**: Windows NSIS 설치 프로그램(`app/installer/araview.nsi`)
