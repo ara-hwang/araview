@@ -2077,13 +2077,14 @@ mod tests {
         settings.settings.auto_check_updates = false;
         settings.settings.view_mode = crate::settings::ViewMode::Webtoon;
         cx.set_global(settings);
-        cx.update(|cx| {
+        let cases = cases.to_vec();
+        let window = cx.update(|cx| {
             gpui_kit::init(cx);
-            gpui_kit::open_window(Default::default(), cx, |window, cx| {
+            gpui_kit::open_window(Default::default(), cx, move |window, cx| {
                 cx.new(|cx| {
                     let mut view = super::AraView::new(None, None, window, cx);
                     view.viewport.set(rect(0.0, 0.0, 1024.0, 617.0));
-                    for &(dims, fit_width, start, next, expected) in cases {
+                    for (dims, fit_width, start, next, expected) in cases {
                         view.wt_dims.clear();
                         if let Some(dims) = dims {
                             view.wt_dims.insert(0, dims);
@@ -2102,8 +2103,8 @@ mod tests {
                     view
                 })
             })
-            .unwrap();
         });
+        cx.foreground_executor().block_test(window).unwrap();
     }
 
     #[gpui_kit::test]

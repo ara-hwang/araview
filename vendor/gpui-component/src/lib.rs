@@ -5,6 +5,7 @@ use gpui::App;
 use std::ops::Deref;
 use std::sync::LazyLock;
 
+mod beyond_window;
 mod component_traits;
 mod element_ext;
 mod focus_reveal;

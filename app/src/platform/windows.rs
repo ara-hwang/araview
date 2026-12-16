@@ -134,21 +134,21 @@ fn create_pipe(
 /// DWM이 composition 스왑체인의 FP16 scRGB 버퍼를 표시하지 못해서다(`docs/hdr-display.md` M2).
 /// GPUI 플랫폼을 만들기 전에 불러야 한다.
 pub fn prepare_hdr_output(enabled: bool) {
-    gpui_windows::set_hdr_output(enabled);
+    gpui_renderer_d3d11::set_hdr_output(enabled);
 }
 
 /// HDR 출력 모드인지. 켜져 있을 때만 확장 범위 픽셀을 만든다.
 pub fn hdr_output_enabled() -> bool {
-    gpui_windows::hdr_output()
+    gpui_renderer_d3d11::hdr_output()
 }
 
 /// `RenderImage`(`image_id`)를 HDR 출력에서 RGBA f16 픽셀(sRGB 인코딩, 1.0 = SDR 흰색)로 그린다.
 pub fn register_hdr_image(image_id: usize, width: u32, height: u32, rgba_f16: &[u16]) {
-    gpui_windows::register_hdr_image(image_id, width, height, rgba_f16);
+    gpui_renderer_d3d11::register_hdr_image(image_id, width, height, rgba_f16);
 }
 
 pub fn unregister_hdr_image(image_id: usize) {
-    gpui_windows::unregister_hdr_image(image_id);
+    gpui_renderer_d3d11::unregister_hdr_image(image_id);
 }
 
 pub fn hwnd(window: &Window) -> isize {

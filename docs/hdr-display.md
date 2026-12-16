@@ -4,7 +4,7 @@ Radiance HDR(`.hdr`)과 OpenEXR(`.exr`) 같은 고동적 범위 소스를 HDR �
 
 ## 현재 상태(조사 근거)
 
-앱은 GPUI Kit 0.12.0을 쓰고, Windows 렌더러는 AraView가 `vendor/`에 고정한 `gpui-pre-windows 0.3.15` 포크(DirectX 11, 라이브러리 이름 `gpui_windows`)다. 아래 표는 HDR 출력 경로를 포크에 넣기 전(gpui-kit 0.9.1, `gpui-pre-windows 0.3.12`)에 조사한 상태이며, HDR 출력은 실제 HDR 모니터에서 확인한다. GPUI Kit은 `gpui-pre-platform`을 거쳐 이 크레이트를 쓰며, 레지스트리에 함께 있는 `gpui-fast-windows`는 쓰지 않는다(`cargo tree -i gpui-pre-windows`). 확인한 코드 상태:
+앱은 GPUI Kit 1.0.0을 쓰고, Windows에서는 `gpui_platform`을 통해 AraView가 고정한 `gpui_platform_windows`와 `gpui_renderer_d3d11` 0.3.0 포크를 쓴다(`cargo tree -i gpui_renderer_d3d11`). 아래 표는 HDR 출력 경로를 포크에 넣기 전(gpui-kit 0.9.1, `gpui-pre-windows 0.3.12`)에 조사한 상태이며, HDR 출력은 실제 HDR 모니터에서 확인한다. 당시 코드 상태:
 
 | 항목 | 상태 | 근거 |
 | --- | --- | --- |
@@ -45,10 +45,10 @@ SDR 흰색 매핑: scRGB에서 SDR 기준 흰색은 80 nit 계열 기준값을 �
 
 - **M1: hwnd + FP16 scRGB**: `CreateSwapChainForHwnd` + `R16G16B16A16_FLOAT` + `SetColorSpace1(G10)`에서 HDR 출력 성공. CPU 프로브로 0.5/1.0/50.0 값이 버퍼에 그려짐을 확인했고, DisplayHDR 400 패널에서 3밴드가 뚜렷하게 구분됐다.
 - **M2: composition 경로 실패**: DirectComposition 스왑체인에 같은 FP16 scRGB를 올리면 DWM이 버퍼를 표시하지 않는다. `WS_EX_NOREDIRECTIONBITMAP`, overlapped 스타일, `Present(0, 0)`을 모두 시도해도 같고, FLIP_SEQUENTIAL composition에서는 `GetCurrentBackBufferIndex`가 항상 0을 반환한다. composition + BGRA8 SDR은 정상 동작한다.
-- **결론과 포크**: composition 경로를 유지하지 않고 hwnd 경로를 HDR 기본으로 쓴다. `vendor/gpui-pre-windows`에 `gpui_windows::set_hdr_output(bool)`을 추가해 HDR 모드에서 `CreateSwapChainForHwnd`를 쓰고 `WS_EX_NOREDIRECTIONBITMAP`을 뺀다. `ARAVIEW_HDR_OUTPUT=1`이면 GPUI 플랫폼 생성 전에 `platform::prepare_hdr_output`이 이 함수를 호출한다.
-- **FP16 출력**: `vendor/gpui-pre-windows/src/hdr_output.rs`. HDR 스왑체인은 `R16G16B16A16_FLOAT` + `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`. 장면은 기존 BGRA8 오프스크린에 그린 뒤 Present 직전 전체 화면 패스로 sRGB EOTF 선형화와 SDR 흰색 배율을 적용한다. 배율은 `DisplayConfigGetDeviceInfo(DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL)`의 `SDRWhiteLevel / 1000`(1.0 = 80 nit)이고 120프레임마다 다시 읽는다. 변환 셰이더는 빌드 스크립트를 건드리지 않으려고 런타임 `D3DCompile`로 컴파일한다.
+- **결론과 포크**: composition 경로를 유지하지 않고 hwnd 경로를 HDR 기본으로 쓴다. `ARAVIEW_HDR_OUTPUT=1`이면 GPUI 플랫폼 생성 전에 `platform::prepare_hdr_output`이 `gpui_renderer_d3d11::set_hdr_output(bool)`을 호출한다. Windows 플랫폼 포크는 이 설정을 읽어 HDR 모드에서 `CreateSwapChainForHwnd`를 쓰고 `WS_EX_NOREDIRECTIONBITMAP`을 뺀다.
+- **FP16 출력**: `vendor/gpui_renderer_d3d11/src/hdr_output.rs`. HDR 스왑체인은 `R16G16B16A16_FLOAT` + `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`. 장면은 FP16 오프스크린에 그린 뒤 Present 직전 전체 화면 패스로 sRGB EOTF 선형화와 SDR 흰색 배율을 적용한다. 배율은 `DisplayConfigGetDeviceInfo(DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL)`의 `SDRWhiteLevel / 1000`(1.0 = 80 nit)이고 120프레임마다 다시 읽는다. 변환 셰이더는 런타임 `D3DCompile`로 컴파일한다.
 - **M3: 이미지 표시**: HDR 모드 오프스크린을 `R16G16B16A16_FLOAT`로 올리고, SDR 흰색까지는 그대로, 그 위는 `white + (peak - white) * (1 - exp(-over / (peak - white)))`로 패널 피크에 접근한다. 피크는 `IDXGIOutput6::GetDesc1().MaxLuminance`(출력 색 공간이 G2084일 때만)를 쓰고, 모르면 SDR 흰색에서 자른다.
-- **M3 텍스처·디코드**: `gpui_windows::register_hdr_image(image_id, w, h, rgba_f16)`가 이미지별 FP16 픽셀을 등록하면 아틀라스가 RGBA16F 텍스처에 올린다. `raster_sidecar::decode_linear`가 OpenEXR·Radiance HDR을 `Rgba32F`로 디코드하고, `picture.rs`가 방향·축소·타일을 SDR과 같게 만든 뒤 선형 값을 sRGB 곡선으로 인코딩해 f16으로 등록한다. 애니메이션과 크기가 다른 렌더 사본은 SDR로 둔다.
+- **M3 텍스처·디코드**: `gpui_renderer_d3d11::register_hdr_image(image_id, w, h, rgba_f16)`가 이미지별 FP16 픽셀을 등록하면 아틀라스가 RGBA16F 텍스처에 올린다. `raster_sidecar::decode_linear`가 OpenEXR·Radiance HDR을 `Rgba32F`로 디코드하고, `picture.rs`가 방향·축소·타일을 SDR과 같게 만든 뒤 선형 값을 sRGB 곡선으로 인코딩해 f16으로 등록한다. 애니메이션과 크기가 다른 렌더 사본은 SDR로 둔다.
 - **런타임 확인**: SDR 흰색 280 nit, 피크 400 nit. sample.hdr(32x16)·sample.exr(400x300)이 RGBA16F로 등록됨. HDR 모드 selftest 21항목 통과. `samples/sample-hdr-bands.hdr`(700x300, 확인 당시 1600x900)의 0.5/1.0/1.2/1.4/2/4/8배 띠에서 SDR 흰색 위가 더 밝게 구분됨을 사용자가 눈으로 확인했다. SDR 캡처는 80 nit 초과를 잘라 판정에 쓸 수 없다.
 
 ### 남은 계획
