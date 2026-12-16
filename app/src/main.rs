@@ -154,11 +154,14 @@ fn main() {
             window_min_size: Some(size(px(MIN_SIZE.0), px(MIN_SIZE.1))),
             ..TitleBar::window_options()
         };
-        gpui_kit::open_window(options, cx, |window, cx| {
+        let window = gpui_kit::open_window(options, cx, move |window, cx| {
             window.set_window_title(&i18n::t("app.title"));
             cx.new(|cx| AraView::new(initial, Some(instances), window, cx))
+        });
+        cx.spawn(async move |_| {
+            window.await.expect("failed to open the main window");
         })
-        .expect("failed to open the main window");
+        .detach();
 
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

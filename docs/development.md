@@ -4,7 +4,7 @@
 
 ## 기술 스택
 
-- **앱**: Rust, [GPUI Kit](https://github.com/longbridge/gpui-kit) 0.12(`app`), Windows 백엔드는 AraView가 고정한 `gpui-pre-windows` 0.3.15 포크
+- **앱**: Rust, [GPUI Kit](https://github.com/longbridge/gpui-kit) 1.0.0(`app`), Windows 백엔드와 Direct3D 11 렌더러는 AraView의 `gpui_platform_windows`·`gpui_renderer_d3d11` 0.3.0 포크
 - **공용 코어**: `crates/araview-core`(디코드, 아카이브, 캐시, 썸네일, 파일 작업)
 - **탐색기 썸네일**: `crates/araview-thumb`(COM DLL, Windows 전용)
 - **배포 묶음**: Windows NSIS 설치 프로그램(`app/installer/araview.nsi`)
@@ -138,7 +138,7 @@ app/                       # 표현·입력. build.rs는 아이콘, vcpkg DLL·�
 crates/araview-core/       # UI 비의존 코어. ops/는 동기 연산, 나머지는 평면 모듈
 crates/araview-thumb/      # 탐색기 썸네일 COM DLL(Windows 전용)
 scripts/                   # check-docs, release, generate-license-data, bench, Build-Installer, araview-drive/mcp, test-*
-vendor/                    # [patch.crates-io] 포크(gpui-pre-windows, gpui-component)
+vendor/                    # [patch.crates-io] 포크(vendor/README.md)
 licenses-extra/            # 업스트림 LICENSE 사본
 ```
 

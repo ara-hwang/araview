@@ -233,7 +233,9 @@ fn spawn_dedicated_os_thread(session_id: SessionId, thread_body: impl FnOnce() +
     #[cfg(all(target_family = "wasm", not(feature = "wasm-threads")))]
     {
         let _ = (thread_name, thread_body);
-        panic!("spawn_dedicated on wasm requires the scheduler crate's `wasm-threads` feature");
+        panic!(
+            "spawn_dedicated on wasm requires the gpui_scheduler crate's `wasm-threads` feature"
+        );
     }
 }
 

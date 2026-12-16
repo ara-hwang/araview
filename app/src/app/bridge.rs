@@ -564,16 +564,16 @@ mod tests {
     }
 
     fn check_drop(cx: &mut TestAppContext, initially_covered: bool, covered: bool) {
-        let (window, target) = cx.update(|cx| {
+        let window = cx.update(|cx| {
             gpui_kit::init(cx);
-            gpui_kit::open_window(Default::default(), cx, |_, cx| {
+            gpui_kit::open_window(Default::default(), cx, move |_, cx| {
                 cx.new(|_| DropTarget {
                     covered: initially_covered,
                     received: 0,
                 })
             })
-            .unwrap()
         });
+        let (window, target) = cx.foreground_executor().block_test(window).unwrap();
         window
             .update(cx, |_, window, cx| {
                 // Preserve the last rendered overlay even though app state has closed it.
@@ -644,17 +644,17 @@ mod tests {
         use gpui_kit::component::WindowExt as _;
         use std::time::Duration;
 
-        let (window, target) = cx.update(|cx| {
+        let window = cx.update(|cx| {
             gpui_kit::init(cx);
             cx.set_reduce_motion(reduce_motion);
-            gpui_kit::open_window(Default::default(), cx, |_, cx| {
+            gpui_kit::open_window(Default::default(), cx, move |_, cx| {
                 cx.new(|_| DropTarget {
                     covered,
                     received: 0,
                 })
             })
-            .unwrap()
         });
+        let (window, target) = cx.foreground_executor().block_test(window).unwrap();
         let mut cx = VisualTestContext::from_window(window, cx);
         cx.simulate_resize(size(px(1000.), px(800.)));
         cx.update(|window, cx| {

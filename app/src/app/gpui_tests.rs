@@ -61,13 +61,13 @@ fn viewer(cx: &mut TestAppContext) -> (VisualTestContext, Entity<AraView>) {
     settings.settings.auto_check_updates = false;
     settings.settings.record_recent_files = false;
     cx.set_global(settings);
-    let (window, view) = cx.update(|cx| {
+    let window = cx.update(|cx| {
         gpui_kit::init(cx);
         gpui_kit::open_window(Default::default(), cx, |window, cx| {
             cx.new(|cx| AraView::new(None, None, window, cx))
         })
-        .unwrap()
     });
+    let (window, view) = cx.foreground_executor().block_test(window).unwrap();
     (VisualTestContext::from_window(window, cx), view)
 }
 

@@ -34,9 +34,9 @@ dependencies and other-OS targets are excluded.
 
 | Crate | Version | License |
 | ----- | ------- | ------- |
-| accesskit | 0.25.2 | MIT OR Apache-2.0 |
-| accesskit_consumer | 0.39.3 | MIT OR Apache-2.0 |
-| accesskit_windows | 0.35.3 | MIT OR Apache-2.0 |
+| accesskit | 0.24.1 | MIT OR Apache-2.0 |
+| accesskit_consumer | 0.38.0 | MIT OR Apache-2.0 |
+| accesskit_windows | 0.34.0 | MIT OR Apache-2.0 |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | adler32 | 1.2.0 | Zlib |
 | aes | 0.9.3 | MIT OR Apache-2.0 |
@@ -61,10 +61,12 @@ dependencies and other-OS targets are excluded.
 | async-io | 2.6.0 | Apache-2.0 OR MIT |
 | async-lock | 3.4.2 | Apache-2.0 OR MIT |
 | async-net | 2.0.0 | Apache-2.0 OR MIT |
-| async-process | 2.5.0 | Apache-2.0 OR MIT |
-| async-task | 4.7.1 | Apache-2.0 OR MIT |
+| async-process | 2.6.0 | Apache-2.0 OR MIT |
+| async-task | 4.8.0 | Apache-2.0 OR MIT |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT |
+| aws-lc-rs | 1.20.0 | ISC AND (Apache-2.0 OR ISC) |
+| aws-lc-sys | 0.48.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) |
 | backtrace | 0.3.76 | MIT OR Apache-2.0 |
 | base62 | 2.2.6 | MIT |
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
@@ -87,6 +89,7 @@ dependencies and other-OS targets are excluded.
 | cfg-expr | 0.20.10 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | cipher | 0.5.2 | MIT OR Apache-2.0 |
+| cmake | 0.1.58 | MIT OR Apache-2.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
 | color_quant | 1.1.0 | MIT |
 | colorchoice | 1.0.5 | MIT OR Apache-2.0 |
@@ -134,6 +137,11 @@ dependencies and other-OS targets are excluded.
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | fax | 0.2.7 | MIT |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
+| fearless_simd | 1.3.0 | Apache-2.0 OR MIT |
+| filtra | 0.1.1 | Apache-2.0 OR MIT |
+| filtra_core | 0.1.1 | Apache-2.0 OR MIT |
+| filtra_kernels | 0.1.1 | Apache-2.0 OR MIT |
+| filtra_types | 0.1.1 | Apache-2.0 OR MIT |
 | find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 |
 | flate2 | 1.1.10 | MIT OR Apache-2.0 |
 | float-cmp | 0.9.0 | MIT |
@@ -155,37 +163,35 @@ dependencies and other-OS targets are excluded.
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 |
-| getrandom | 0.2.17 | MIT OR Apache-2.0 |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 |
 | gif | 0.14.2 | MIT OR Apache-2.0 |
 | glob | 0.3.4 | MIT OR Apache-2.0 |
 | globset | 0.4.20 | Unlicense OR MIT |
 | globwalk | 0.8.1 | MIT |
-| gpui-base | 0.12.0 | Apache-2.0 |
-| gpui-component | 0.12.0 | Apache-2.0 |
-| gpui-component-macros | 0.12.0 | Apache-2.0 |
-| gpui-devtools | 0.6.0 | MIT |
-| gpui-kit | 0.12.0 | Apache-2.0 |
-| gpui-kit-assets | 0.12.0 | Apache-2.0 |
-| gpui-pre | 0.3.15 | Apache-2.0 |
-| gpui-pre-collections | 0.3.15 | Apache-2.0 |
-| gpui-pre-derive-refineable | 0.3.15 | Apache-2.0 |
-| gpui-pre-http-client | 0.3.15 | Apache-2.0 |
-| gpui-pre-macros | 0.3.15 | Apache-2.0 |
-| gpui-pre-platform | 0.3.15 | Apache-2.0 |
-| gpui-pre-refineable | 0.3.15 | Apache-2.0 |
-| gpui-pre-scheduler | 0.3.15 | Apache-2.0 |
-| gpui-pre-shared-string | 0.3.15 | Apache-2.0 |
-| gpui-pre-sum-tree | 0.3.15 | Apache-2.0 |
-| gpui-pre-util | 0.3.15 | Apache-2.0 |
-| gpui-pre-windows | 0.3.15 | Apache-2.0 |
-| gpui-pre-ztracing | 0.3.15 | Apache-2.0 |
-| gpui-pre-ztracing-macro | 0.3.15 | Apache-2.0 |
+| gpui | 0.3.0 | Apache-2.0 |
+| gpui_derive_refineable | 0.3.0 | Apache-2.0 |
+| gpui_http_client | 0.3.0 | Apache-2.0 |
+| gpui_platform | 0.3.0 | Apache-2.0 |
+| gpui_platform_windows | 0.3.0 | Apache-2.0 |
+| gpui_refineable | 0.3.0 | Apache-2.0 |
+| gpui_renderer_d3d11 | 0.3.0 | Apache-2.0 |
+| gpui_scheduler | 0.3.0 | Apache-2.0 |
+| gpui_shared_string | 0.3.0 | Apache-2.0 |
+| gpui_sum_tree | 0.3.0 | Apache-2.0 |
+| gpui_util | 0.3.0 | Apache-2.0 |
+| gpui-base | 1.0.0 | Apache-2.0 |
+| gpui-component | 1.0.0 | Apache-2.0 |
+| gpui-component-macros | 1.0.0 | Apache-2.0 |
+| gpui-devtools | 0.8.0 | MIT |
+| gpui-kit | 1.0.0 | Apache-2.0 |
+| gpui-kit-assets | 1.0.0 | Apache-2.0 |
+| gpui-macros | 0.3.0 | Apache-2.0 |
+| gpui-pre-macros | 0.3.16 | Apache-2.0 |
 | granit-parser | 1.3.0 | MIT OR Apache-2.0 |
 | half | 2.7.1 | MIT OR Apache-2.0 |
 | harfrust | 0.12.0 | MIT |
-| harfrust | 0.15.0 | MIT |
+| harfrust | 0.16.2 | MIT |
 | hash32 | 0.3.1 | MIT OR Apache-2.0 |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 |
@@ -217,7 +223,6 @@ dependencies and other-OS targets are excluded.
 | imagesize | 0.15.0 | MIT |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT |
 | inout | 0.2.5 | MIT OR Apache-2.0 |
-| instant | 0.1.13 | BSD-3-Clause |
 | inventory | 0.3.25 | MIT OR Apache-2.0 |
 | is_terminal_polyfill | 1.70.2 | MIT OR Apache-2.0 |
 | itertools | 0.11.0 | MIT OR Apache-2.0 |
@@ -274,7 +279,7 @@ dependencies and other-OS targets are excluded.
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 |
 | mime | 0.3.17 | MIT OR Apache-2.0 |
 | mime_guess | 2.0.5 | MIT |
-| minisign-verify | 0.3.0 | MIT |
+| minisign-verify | 0.3.2 | MIT |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 |
@@ -350,7 +355,7 @@ dependencies and other-OS targets are excluded.
 | rayon | 1.12.0 | MIT OR Apache-2.0 |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 |
 | read-fonts | 0.41.0 | MIT OR Apache-2.0 |
-| read-fonts | 0.46.0 | MIT OR Apache-2.0 |
+| read-fonts | 0.47.0 | MIT OR Apache-2.0 |
 | reborrow | 0.5.5 | MIT |
 | ref-cast | 1.0.27 | MIT OR Apache-2.0 |
 | ref-cast-impl | 1.0.27 | MIT OR Apache-2.0 |
@@ -358,10 +363,9 @@ dependencies and other-OS targets are excluded.
 | regex-automata | 0.4.18 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.11 | MIT OR Apache-2.0 |
 | resvg | 0.49.0 | Apache-2.0 OR MIT |
-| resvg | 0.50.0 | Apache-2.0 OR MIT |
+| resvg | 0.51.0 | Apache-2.0 OR MIT |
 | rfd | 0.18.0 | MIT |
 | rgb | 0.8.53 | MIT |
-| ring | 0.17.14 | Apache-2.0 AND ISC |
 | rle-decode-fast | 1.0.3 | MIT OR Apache-2.0 |
 | ropey | 2.0.0-beta.1 | MIT OR Apache-2.0 |
 | roxmltree | 0.21.2 | MIT OR Apache-2.0 |
@@ -375,7 +379,7 @@ dependencies and other-OS targets are excluded.
 | rustc-demangle | 0.1.28 | MIT OR Apache-2.0 |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT |
 | rustix | 1.1.5 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
-| rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT |
+| rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT |
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 |
 | rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 |
 | rustls-webpki | 0.103.16 | ISC |
@@ -408,7 +412,7 @@ dependencies and other-OS targets are excluded.
 | simplecss | 0.2.2 | Apache-2.0 OR MIT |
 | siphasher | 1.0.4 | MIT OR Apache-2.0 |
 | skrifa | 0.44.0 | MIT OR Apache-2.0 |
-| skrifa | 0.49.0 | MIT OR Apache-2.0 |
+| skrifa | 0.50.0 | MIT OR Apache-2.0 |
 | slab | 0.4.12 | MIT |
 | slotmap | 1.1.1 | Zlib |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 |
@@ -432,7 +436,7 @@ dependencies and other-OS targets are excluded.
 | synstructure | 0.14.0 | MIT |
 | sys-locale | 0.3.2 | MIT OR Apache-2.0 |
 | system-deps | 8.0.0 | MIT OR Apache-2.0 |
-| taffy | 0.15.1 | MIT |
+| taffy | 0.16.1 | MIT |
 | target-features | 0.1.6 | MIT OR Apache-2.0 |
 | target-lexicon | 0.13.5 | Apache-2.0 WITH LLVM-exception |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 |
@@ -475,11 +479,11 @@ dependencies and other-OS targets are excluded.
 | unicode-vo | 0.1.0 | MIT OR Apache-2.0 |
 | unicode-width | 0.2.2 | MIT OR Apache-2.0 |
 | untrusted | 0.9.0 | ISC |
-| ureq | 3.5.2 | MIT OR Apache-2.0 |
-| ureq-proto | 0.7.1 | MIT OR Apache-2.0 |
+| ureq | 3.6.0 | MIT OR Apache-2.0 |
+| ureq-proto | 0.7.2 | MIT OR Apache-2.0 |
 | url | 2.5.9 | MIT OR Apache-2.0 |
 | usvg | 0.49.0 | Apache-2.0 OR MIT |
-| usvg | 0.50.0 | Apache-2.0 OR MIT |
+| usvg | 0.51.0 | Apache-2.0 OR MIT |
 | utf-8 | 0.7.6 | MIT OR Apache-2.0 |
 | utf8_iter | 1.0.4 | Apache-2.0 OR MIT |
 | utf8-zero | 0.8.1 | MIT OR Apache-2.0 |

@@ -13,8 +13,8 @@ lto = "fat"
 # 의존성은 줄 번호/스택 추적만 남겨 컴파일과 PDB 생성을 줄인다.
 # 워크스페이스의 app/core/thumb는 이 와일드카드에서 제외되어 전체 디버그 정보를 유지한다.
 "*" = { debug = 1 }
-gpui-pre = { opt-level = 3 }
-gpui-pre-platform = { opt-level = 3 }
+gpui = { opt-level = 3 }
+gpui_platform = { opt-level = 3 }
 gpui-pre-macros = { opt-level = 3 }
 resvg = { opt-level = 3 }
 harfrust = { opt-level = 3 }
@@ -28,8 +28,9 @@ image = { opt-level = 3 }
 # chrono의 유지보수 종료 대응: Windows 빌드에 필요한 Jiff 이전을 백포트한다.
 # 각 포크의 원본 버전과 제거 조건은 vendor/CHRONO-MIGRATION.md를 참고한다.
 [patch.crates-io]
-gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
+gpui_platform_windows = { path = "vendor/gpui-pre-windows" }
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 gpui-component = { path = "vendor/gpui-component" }
-gpui-pre = { path = "vendor/gpui-pre" }
-gpui-pre-scheduler = { path = "vendor/gpui-pre-scheduler" }
+gpui = { path = "vendor/gpui-pre" }
+gpui_scheduler = { path = "vendor/gpui-pre-scheduler" }
 rawler = { path = "vendor/rawler" }
