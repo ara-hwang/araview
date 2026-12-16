@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 코어 벤치 기준선 기록과 비교 (이슈 #125, `docs/releasing.md` "성능 표").
+ * 코어 벤치 기준선 기록과 비교 (이슈 #125, `docs/releasing.md` "성능 기준선").
  *
  * criterion은 `target/criterion/<그룹>/<벤치>/new/sample.json`에 회차별 시간(ns)을
  * 남긴다. 이 스크립트는 그것을 읽어 p50/p95를 뽑고, 릴리스마다 비교할 수 있는
