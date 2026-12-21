@@ -349,13 +349,16 @@
           <li>RAW</li>
           <li>CBZ</li>
           <li>ZIP</li>
+          <li data-ko="동영상(MP4·MOV·MKV·WebM 등)" data-en="Video (MP4, MOV, MKV, WebM, and more)">
+            동영상(MP4·MOV·MKV·WebM 등)
+          </li>
         </ul>
         <p
           class="note"
-          data-ko="전체 49종 목록은 SPEC.md 참고"
-          data-en="The full 49-extension list is in SPEC.md"
+          data-ko="전체 64종 목록은 SPEC.md 참고"
+          data-en="The full 64-extension list is in SPEC.md"
         >
-          묶음 표기이며 전체 49종 목록은 SPEC.md §2를 따릅니다.
+          묶음 표기이며 전체 64종 목록은 SPEC.md §2를 따릅니다.
         </p>
       </section>
 
@@ -501,6 +504,53 @@
             data-en="Plays in single view only; otherwise first frame still (SPEC.md \u00a77.5)."
           >
             단일 보기에서만 재생하고, 그 밖은 첫 프레임 정지(SPEC.md §7.5).
+          </p>
+
+          <h3 class="sub-h" data-ko="동영상" data-en="Video">동영상</h3>
+          <dl class="keys">
+            <div>
+              <dt><kbd>Space</kbd></dt>
+              <dd data-ko="재생 / 일시정지" data-en="Play / pause">재생 / 일시정지</dd>
+            </div>
+            <div>
+              <dt><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dt>
+              <dd data-ko="5초 뒤로 / 앞으로" data-en="Seek 5 s back / forward">5초 뒤로 / 앞으로</dd>
+            </div>
+            <div>
+              <dt><kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt>
+              <dd data-ko="음량 올리기 / 내리기" data-en="Volume up / down">음량 올리기 / 내리기</dd>
+            </div>
+            <div>
+              <dt><kbd>M</kbd></dt>
+              <dd data-ko="음소거" data-en="Mute">음소거</dd>
+            </div>
+            <div>
+              <dt><kbd>[</kbd> <kbd>]</kbd> <kbd>Backspace</kbd></dt>
+              <dd data-ko="재생 속도 느리게 / 빠르게 / 원래대로" data-en="Slower / faster / normal speed">
+                재생 속도 느리게 / 빠르게 / 원래대로
+              </dd>
+            </div>
+            <div>
+              <dt><kbd>L</kbd></dt>
+              <dd data-ko="반복 재생" data-en="Loop">반복 재생</dd>
+            </div>
+            <div>
+              <dt><kbd>C</kbd></dt>
+              <dd data-ko="자막 켜기 / 끄기" data-en="Subtitles on / off">자막 켜기 / 끄기</dd>
+            </div>
+            <div>
+              <dt><kbd>Alt</kbd> <kbd>[</kbd> <kbd>]</kbd></dt>
+              <dd data-ko="자막 0.1초 빠르게 / 늦게" data-en="Subtitles 0.1 s earlier / later">
+                자막 0.1초 빠르게 / 늦게
+              </dd>
+            </div>
+          </dl>
+          <p
+            class="note"
+            data-ko=", 와 . 는 동영상에서도 이전 / 다음 프레임입니다. 단일 보기에서만 재생합니다(SPEC.md §7.6)."
+            data-en=", and . step frames in videos too. Plays in single view only (SPEC.md \u00a77.6)."
+          >
+            , 와 . 는 동영상에서도 이전 / 다음 프레임입니다. 단일 보기에서만 재생합니다(SPEC.md §7.6).
           </p>
 
           <h3 class="sub-h" data-ko="복사 / 외부 앱" data-en="Copy / external">복사 / 외부 앱</h3>
