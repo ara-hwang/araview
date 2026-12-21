@@ -97,15 +97,16 @@ function fakeViewer({ bugs = {}, initialPath = "C:\\photos\\cat.jpg", viewMode =
         freeze(s)
         s.playing = !s.playing
         break
+      // 실제 엔진처럼 다음·이전 프레임의 시작 시각으로 간다. 일시정지 위치는 프레임 중간일 수 있다.
       case "gifNextFrame":
         freeze(s)
         s.playing = false
-        s.position = Math.min(s.position + 1 / FPS, s.duration)
+        if (!bugs.stuckFrameStep) s.position = Math.min((Math.floor(s.position * FPS + 1e-6) + 1) / FPS, s.duration)
         break
       case "gifPrevFrame":
         freeze(s)
         s.playing = false
-        s.position = Math.max(s.position - 1 / FPS, 0)
+        if (!bugs.stuckFrameStep) s.position = Math.max((Math.ceil(s.position * FPS - 1e-6) - 1) / FPS, 0)
         break
       case "videoSeekForward":
         seek(position(s) + 5)
@@ -298,6 +299,11 @@ test("정상 동작하는 뷰어에서는 모든 단계가 PASS이고 처음 상
 test("틀린 동작은 그 단계만 FAIL로 남긴다", async () => {
   const { failures } = await check(fakeViewer({ bugs: { oneAudioTrack: true, noResume: true, stickyLoop: true } }))
   assert.deepEqual(failures.sort(), ["audio tracks 2", "loop toggle", "resume position"])
+})
+
+test("프레임 이동이 움직이지 않으면 다음·이전 프레임이 FAIL이다", async () => {
+  const { failures } = await check(fakeViewer({ bugs: { stuckFrameStep: true } }))
+  assert.deepEqual(failures.sort(), ["next frame", "previous frame"])
 })
 
 test("--look이면 눈으로 볼 단계를 묻고 답을 판정으로 남긴다", async () => {
