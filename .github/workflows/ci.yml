@@ -72,8 +72,8 @@ jobs:
       - name: Docs consistency
         run: node scripts/check-docs.mjs
 
-      - name: Release version regression tests
-        run: node --test scripts/release-version.test.mjs scripts/workflows.test.mjs
+      - name: Script regression tests
+        run: node --test scripts/release-version.test.mjs scripts/workflows.test.mjs scripts/test-video.test.mjs
 
       - name: Install actionlint
         # install-action supports Rust tools, not this Go binary. Pin the official
