@@ -556,10 +556,11 @@ impl Settings {
         if !matches!(self.mouse.left_drag, MouseAction::Pan | MouseAction::None) {
             self.mouse.left_drag = MouseAction::Pan;
         }
-        self.video_volume = if self.video_volume.is_finite() {
-            self.video_volume.clamp(0.0, 1.0)
-        } else {
-            1.0
+        // 1.x(Tauri)는 같은 키에 0~100 백분율을 저장했다. 1보다 크면 백분율로 읽는다.
+        self.video_volume = match self.video_volume {
+            volume if !volume.is_finite() => 1.0,
+            volume if volume > 1.0 => (volume / 100.0).clamp(0.0, 1.0),
+            volume => volume.clamp(0.0, 1.0),
         };
         self
     }
@@ -1131,41 +1132,49 @@ mod tests {
     }
 
     #[test]
-    fn removed_video_settings_and_shortcuts_are_ignored() {
+    fn legacy_video_settings_map_onto_the_current_ones() {
+        // 1.x(Tauri) 설정 모양. 같은 뜻의 키는 이어받고, 없어진 키는 버린다.
         let restored = restore_settings(serde_json::json!({
             "videoAutoplay": false,
             "videoVolume": 25.0,
             "showVideoInfo": false,
             "shortcuts": {
                 "videoSeekBack": "J",
-                "videoSeekFwd": "L",
+                "videoSeekFwd": "K",
                 "videoSpeedDown": "[",
                 "videoSpeedUp": "]",
-                "videoMute": "M",
+                "videoMute": "N",
                 "toggleGifPlayback": "Space"
             }
         }))
         .sanitized();
 
-        for id in [
-            "videoSeekBack",
-            "videoSeekFwd",
-            "videoSpeedDown",
-            "videoSpeedUp",
-            "videoMute",
-        ] {
+        assert!(!restored.video_autoplay);
+        // 1.x는 음량을 백분율로 저장했다.
+        assert!((restored.video_volume - 0.25).abs() < 1e-6);
+        for id in ["videoSeekFwd", "videoMute"] {
             assert!(!restored.shortcuts.contains_key(id), "{id}");
         }
-        assert_eq!(
-            restored
-                .shortcuts
-                .get("toggleGifPlayback")
-                .map(String::as_str),
-            Some("Space")
-        );
+        let binding = |id: &str| restored.shortcuts.get(id).map(String::as_str);
+        assert_eq!(binding("videoSeekBack"), Some("J"));
+        assert_eq!(binding("videoSeekForward"), Some("Shift+ArrowRight"));
+        assert_eq!(binding("videoToggleMute"), Some("M"));
+        assert_eq!(binding("toggleGifPlayback"), Some("Space"));
         let saved = serde_json::to_value(&restored).expect("설정 직렬화");
-        for key in ["videoAutoplay", "videoVolume", "showVideoInfo"] {
-            assert!(saved.get(key).is_none(), "{key}");
+        assert!(saved.get("showVideoInfo").is_none());
+        assert_eq!(
+            saved.get("videoVolume").and_then(|v| v.as_f64()),
+            Some(0.25)
+        );
+    }
+
+    /// 동영상 음량은 0~1이며 잘못된 값은 기본값(1)이나 범위 끝으로 맞춘다.
+    #[test]
+    fn video_volume_is_clamped_to_the_unit_range() {
+        for (saved, expected) in [(0.5, 0.5), (-1.0, 0.0), (250.0, 1.0)] {
+            let restored =
+                restore_settings(serde_json::json!({ "videoVolume": saved })).sanitized();
+            assert!((restored.video_volume - expected).abs() < 1e-6, "{saved}");
         }
     }
 

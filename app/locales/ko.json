@@ -384,7 +384,6 @@
       "track": "트랙 {{index}}",
       "fullscreen": "전체화면 토글",
       "seek": "재생 위치",
-      "loading": "동영상 불러오는 중",
       "unsupported": "이 동영상을 재생할 수 없습니다. Windows에 이 형식의 코덱(비디오 확장)이 설치되어 있지 않을 수 있습니다.",
       "failed": "동영상을 재생하지 못했습니다."
     }
@@ -529,11 +528,7 @@
     "videoToggleLoop": "반복 재생 켜기/끄기",
     "videoToggleSubtitles": "자막 켜기/끄기",
     "videoSubtitleDelayMinus": "자막 0.1초 빠르게",
-    "videoSubtitleDelayPlus": "자막 0.1초 늦게",
-    "video": "동영상",
-    "videoSpeed": "재생 속도",
-    "videoSubtitles": "자막",
-    "videoAudioTrack": "소리 트랙"
+    "videoSubtitleDelayPlus": "자막 0.1초 늦게"
   },
   "palette": {
     "title": "명령 팔레트",

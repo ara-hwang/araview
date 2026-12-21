@@ -384,7 +384,6 @@
       "track": "Track {{index}}",
       "fullscreen": "Toggle fullscreen",
       "seek": "Playback position",
-      "loading": "Loading video",
       "unsupported": "This video can't be played. Windows may not have the codec (video extension) for this format installed.",
       "failed": "The video couldn't be played."
     }
@@ -529,11 +528,7 @@
     "videoToggleLoop": "Toggle Loop",
     "videoToggleSubtitles": "Toggle Subtitles",
     "videoSubtitleDelayMinus": "Subtitles 0.1 s Earlier",
-    "videoSubtitleDelayPlus": "Subtitles 0.1 s Later",
-    "video": "Video",
-    "videoSpeed": "Playback Speed",
-    "videoSubtitles": "Subtitles",
-    "videoAudioTrack": "Audio Track"
+    "videoSubtitleDelayPlus": "Subtitles 0.1 s Later"
   },
   "palette": {
     "title": "Command Palette",

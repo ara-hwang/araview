@@ -582,7 +582,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 | `wheel`                 | 휠 맵                                                                   | 아래 기본표                        |
 | `mouse`                 | 마우스 맵                                                               | 아래 기본표                        |
 | `videoAutoplay`         | 동영상을 열면 바로 재생 (7.6절)                                         | `true`                             |
-| `videoVolume`           | 동영상 음량 `0~1` (재생 중 바꾸면 기억)                                 | `1`                                |
+| `videoVolume`           | 동영상 음량 `0~1` (재생 중 바꾸면 기억, 1.x의 백분율 값은 나눠 읽음)    | `1`                                |
 | `videoMuted`            | 동영상 음소거 (재생 중 바꾸면 기억)                                     | `false`                            |
 | `videoLoop`             | 동영상 반복 재생                                                        | `false`                            |
 | `videoSubtitles`        | 같은 이름의 자막 파일 자동으로 켜기                                     | `true`                             |
