@@ -382,6 +382,7 @@ pub const DEFAULT_SHORTCUTS: &[(&str, &str)] = &[
     ("jumpFirst", "Home"),
     ("jumpLast", "End"),
     ("toggleGrid", "G"),
+    ("toggleDockHidden", "D"),
     ("toggleGifPlayback", "Space"),
     ("gifPrevFrame", ","),
     ("gifNextFrame", "."),
@@ -457,6 +458,8 @@ pub struct Settings {
     #[serde(rename = "autoHideUI")]
     pub auto_hide_ui: bool,
     pub menu_bar_hidden: bool,
+    /// 읽는 동안 도크와 상태바를 그리지 않는다. 가장자리 호버로도 나타나지 않는다(SPEC §3.2).
+    pub dock_hidden: bool,
     pub always_on_top: bool,
     pub sort_key: SortKey,
     pub sort_descending: bool,
@@ -512,6 +515,7 @@ impl Default for Settings {
             viewer_background: ViewerBackground::Theme,
             auto_hide_ui: false,
             menu_bar_hidden: false,
+            dock_hidden: false,
             always_on_top: false,
             sort_key: SortKey::Name,
             sort_descending: false,

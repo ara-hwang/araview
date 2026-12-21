@@ -51,6 +51,7 @@ pub const ACTION_LABELS: &[(&str, &str)] = &[
     ("jumpFirst", "menu.jumpFirst"),
     ("jumpLast", "menu.jumpLast"),
     ("toggleGrid", "menu.toggleGrid"),
+    ("toggleDockHidden", "menu.toggleDockHidden"),
     ("toggleGifPlayback", "menu.gifPlayPause"),
     ("gifPrevFrame", "menu.gifPrevFrame"),
     ("gifNextFrame", "menu.gifNextFrame"),

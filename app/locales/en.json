@@ -218,7 +218,8 @@
       "title": "UI visibility",
       "desc": "Hiding options that apply only while viewing an image",
       "autohide": "Auto-hide UI (hides top bar, image list, and status bar after 3s idle)",
-      "hideMenuBar": "Hide top bar (hover the very top edge to show it)"
+      "hideMenuBar": "Hide top bar (hover the very top edge to show it)",
+      "hideDock": "Hide dock and status bar completely (hovering the edge does not show them)"
     },
     "window": {
       "desc": "Keep above other windows",
@@ -495,6 +496,7 @@
     "toggleExif": "Toggle EXIF Panel",
     "toggleGrid": "Toggle Thumbnail Grid",
     "toggleDock": "Toggle Image List Dock",
+    "toggleDockHidden": "Hide Dock and Status Bar Completely",
     "gifPlayPause": "Play or Pause",
     "gifPlay": "Play",
     "gifPause": "Pause",
@@ -571,6 +573,10 @@
     }
   },
   "toast": {
+    "dockHidden": {
+      "key": "Dock and status bar hidden. Press {{key}} to show them again",
+      "unbound": "Dock and status bar hidden. Use the command palette or right-click menu to show them again"
+    },
     "diagnostics": {
       "done": "Diagnostics copied"
     },

@@ -20,6 +20,7 @@ use super::{AraView, ThumbState};
 use crate::assets::Ph;
 use crate::i18n::{t, t_with};
 use crate::settings::{DockPosition, SettingsStore, ViewMode};
+use crate::toast::{Toast, WindowToast as _};
 
 /// 썸네일 생성 요청 한 변(px). 코어 캐시의 기본 크기와 같다.
 const THUMB_MAX_SIDE: u32 = 256;
@@ -322,6 +323,28 @@ impl AraView {
         cx: &mut Context<Self>,
     ) {
         SettingsStore::update(cx, edit);
+        cx.notify();
+    }
+
+    /// 도크와 상태바 완전 숨김을 켜고 끈다(SPEC §3.2). 숨길 때는 다시 꺼낼 방법을
+    /// 알림으로 알려 준다. 가장자리 호버로는 나타나지 않기 때문이다.
+    pub(super) fn toggle_dock_hidden(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        SettingsStore::update(cx, |settings| settings.dock_hidden = !settings.dock_hidden);
+        let settings = &SettingsStore::global(cx).settings;
+        let reading = self.picture.is_some() || !self.shown.is_empty();
+        if settings.dock_hidden && reading {
+            let key = settings
+                .shortcuts
+                .get("toggleDockHidden")
+                .cloned()
+                .unwrap_or_default();
+            let message = if key.is_empty() {
+                t("toast.dockHidden.unbound")
+            } else {
+                t_with("toast.dockHidden.key", &[("key", &key)])
+            };
+            window.toast(Toast::info(message), cx);
+        }
         cx.notify();
     }
 

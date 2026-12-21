@@ -1298,6 +1298,7 @@ impl AraView {
             && peek_at_edge(y, self.peek_top, PEEK_TOP_EDGE, PEEK_TOP_KEEP);
         let bottom = reading
             && settings.auto_hide_ui
+            && !settings.dock_hidden
             && peek_at_edge(
                 height - y,
                 self.peek_bottom,
@@ -1319,11 +1320,12 @@ impl Render for AraView {
         self.advance_animation(window);
         // 매 프레임 `Settings` 전체(BTreeMap 44쌍 포함)를 클론하지 않고 렌더에
         // 쓰는 `Copy` 필드만 복사한다.
-        let (auto_hide_ui, menu_bar_hidden, dock_position, dock_visible, context_menu) = {
+        let (auto_hide_ui, menu_bar_hidden, dock_hidden, dock_position, dock_visible, context_menu) = {
             let settings = &SettingsStore::global(cx).settings;
             (
                 settings.auto_hide_ui,
                 settings.menu_bar_hidden,
+                settings.dock_hidden,
                 settings.dock_position,
                 settings.dock_visible,
                 settings.mouse.right_click == MouseAction::ContextMenu,
@@ -1335,13 +1337,13 @@ impl Render for AraView {
         let hide_header = reading && (menu_bar_hidden || auto_hide_ui);
         // 숨김을 끄거나 홈으로 돌아온 뒤에는 이전 호버 상태를 재사용하지 않는다.
         self.peek_top &= hide_header;
-        self.peek_bottom &= hide_all;
+        // 완전 숨김 중에는 아래 가장자리 호버로도 꺼내지 않는다.
+        self.peek_bottom &= hide_all && !dock_hidden;
         let animated = self.has_animation(cx);
-        // 애니메이션 컨트롤이 하단 독으로 이동했으므로, 애니메이션 이미지에서는
-        // 목록이 하나뿐이어도 독을 보여 컨트롤을 노출한다.
-        let show_dock =
-            reading && (self.list.len() > 1 || animated) && (!hide_all || self.peek_bottom);
-        let show_status = reading && (!hide_all || self.peek_bottom);
+        let show_status = show_bottom_chrome(reading, hide_all, dock_hidden, self.peek_bottom);
+        // 애니메이션 이미지에서는 목록이 하나뿐이어도 도크 컨트롤(상태바 왼쪽)을 쓸 수
+        // 있게 도크를 상태바와 함께 보여 준다.
+        let show_dock = show_status && (self.list.len() > 1 || animated);
 
         let header = (!hide_header || self.peek_top)
             .then(|| self.render_header(window, cx).into_any_element());
@@ -1493,6 +1495,12 @@ fn peek_at_edge(distance: f32, open: bool, trigger: f32, keep: f32) -> bool {
     distance >= 0.0 && distance < if open { keep } else { trigger }
 }
 
+/// 읽는 동안 도크와 상태바를 그릴지. 완전 숨김(`dockHidden`)은 자동 숨김의 가장자리
+/// 호버보다 우선한다(SPEC §3.2).
+fn show_bottom_chrome(reading: bool, auto_hidden: bool, dock_hidden: bool, peek: bool) -> bool {
+    reading && !dock_hidden && (!auto_hidden || peek)
+}
+
 /// 작은 스피너와 문구로 된 로딩 표시.
 fn loading_badge(label: impl Into<SharedString>, cx: &App) -> Div {
     h_flex()
@@ -1549,8 +1557,25 @@ fn paint_checker(window: &mut Window, area: Bounds<Pixels>, base: Hsla, alt: Hsl
 mod peek_tests {
     use super::{
         HEADER_HEIGHT, PEEK_BOTTOM_EDGE, PEEK_BOTTOM_KEEP, PEEK_TOP_EDGE, PEEK_TOP_KEEP,
-        peek_at_edge,
+        peek_at_edge, show_bottom_chrome,
     };
+
+    #[test]
+    fn bottom_chrome_follows_auto_hide_and_peek() {
+        assert!(show_bottom_chrome(true, false, false, false));
+        assert!(!show_bottom_chrome(true, true, false, false));
+        assert!(show_bottom_chrome(true, true, false, true));
+        assert!(!show_bottom_chrome(false, false, false, false));
+    }
+
+    #[test]
+    fn dock_hidden_keeps_bottom_chrome_away_even_at_the_edge() {
+        for auto_hidden in [false, true] {
+            for peek in [false, true] {
+                assert!(!show_bottom_chrome(true, auto_hidden, true, peek));
+            }
+        }
+    }
 
     #[test]
     fn top_peek_opens_across_the_expanded_band() {
