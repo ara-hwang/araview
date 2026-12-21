@@ -291,6 +291,7 @@ impl AraView {
         let dual = view.read(cx).view_mode(cx).is_dual();
         let video = view.read(cx).showing_video();
         let playing_video = view.read(cx).video_active();
+        let animation = view.read(cx).has_animation(cx);
         let dock_hidden = SettingsStore::global(cx).settings.dock_hidden;
         let item = |id: &'static str, window: &mut Window| {
             PopupMenuItem::new(t(command_label_key(id)))
@@ -303,13 +304,19 @@ impl AraView {
             .item(item("openFile", window))
             .item(item("closeImage", window))
             .separator();
-        if playing_video {
+        // 재생 묶음은 애니메이션과 동영상이 같은 순서로 시작한다(SPEC §7.6).
+        if playing_video || animation {
             menu = menu
                 .item(item("toggleGifPlayback", window))
-                .item(item("videoToggleMute", window))
-                .item(item("videoToggleLoop", window))
-                .item(item("videoToggleSubtitles", window))
-                .separator();
+                .item(item("gifPrevFrame", window))
+                .item(item("gifNextFrame", window));
+            if playing_video {
+                menu = menu
+                    .item(item("videoToggleMute", window))
+                    .item(item("videoToggleLoop", window))
+                    .item(item("videoToggleSubtitles", window));
+            }
+            menu = menu.separator();
         }
         let mut menu = menu
             .item(item("zoomIn", window))
@@ -318,12 +325,18 @@ impl AraView {
             .item(item("fitWidth", window))
             .item(item("fitHeight", window))
             .item(item("fitScreen", window))
-            .separator()
-            .item(item("rotateCW", window))
-            .item(item("rotateCCW", window))
-            .item(item("flipH", window))
-            .item(item("flipV", window))
-            .separator()
+            .separator();
+        // 동영상에는 쓰지 않는 회전·반전은 비활성으로 남기지 않고 뺀다. 양쪽 보기의
+        // 비활성은 모드를 바꿀 때 항목이 옮겨 가지 않도록 그대로 둔다(SPEC §7.5).
+        if !video {
+            menu = menu
+                .item(item("rotateCW", window))
+                .item(item("rotateCCW", window))
+                .item(item("flipH", window))
+                .item(item("flipV", window))
+                .separator();
+        }
+        let mut menu = menu
             .submenu(t("settings.imageRendering.title"), window, cx, {
                 let view = view.clone();
                 move |submenu, window, cx| {
@@ -349,7 +362,7 @@ impl AraView {
             .separator()
             .item(item("copyImage", window))
             .item(item("copyPath", window));
-        if platform::OCR_SUPPORTED {
+        if platform::OCR_SUPPORTED && !video {
             menu = menu
                 .item(item("ocr", window))
                 .item(item("ocrHighlight", window));
