@@ -315,7 +315,7 @@
       "title": "동영상",
       "autoplay": "열면 바로 재생",
       "loop": "반복 재생",
-      "subtitles": "같은 이름의 자막 파일 자동으로 켜기",
+      "subtitles": "같은 이름의 자막 파일이나 영상 안 자막 자동으로 켜기",
       "resume": "마지막으로 보던 위치부터 이어서 재생"
     }
   },
@@ -379,7 +379,8 @@
       "subtitles": "자막",
       "subtitlesOff": "자막 끄기",
       "subtitleOpen": "자막 파일 열기…",
-      "subtitleNone": "같은 이름의 자막 파일이 없습니다",
+      "subtitleNone": "같은 이름의 자막 파일이나 영상 안 자막이 없습니다",
+      "subtitleEmbedded": "영상 안 자막: {{name}}",
       "subtitleDelay": "싱크 {{offset}}초",
       "subtitleDelayReset": "싱크 원래대로",
       "audioTrack": "소리 트랙",
@@ -674,7 +675,7 @@
       "loopOff": "반복 재생 꺼짐",
       "subtitlesOn": "자막 켜짐: {{name}}",
       "subtitlesOff": "자막 꺼짐",
-      "subtitlesMissing": "자막 파일이 없습니다",
+      "subtitlesMissing": "자막이 없습니다",
       "subtitleDelay": "자막 싱크 {{offset}}초",
       "subtitleFail": "자막을 읽지 못했습니다",
       "copyFrame": "현재 프레임을 복사했습니다",

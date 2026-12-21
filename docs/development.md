@@ -115,7 +115,7 @@ npm run licenses
 
 - `app`는 UI와 입력만 맡고, 파일·이미지 작업은 `araview-core`의 동기 `ops/` 함수를 `cx.background_spawn`으로 호출합니다.
 - 렌더링은 `display.rs`의 RGBA 프레임을 GPU 타일로 그리고, 큰 JPEG/PNG는 `preview.rs`의 축소 디코드/행 샘플링을 먼저 시도합니다. 큰 이미지의 타일·축소 단계 규칙은 `SPEC.md` §18을 따릅니다.
-- 동영상: 코어 `video.rs`가 Media Foundation Source Reader로 포스터 JPEG sidecar를 만들고(목록·썸네일·캐시는 이미지와 같은 경로), 앱 `src/platform/windows/video.rs`가 세션마다 전용 스레드에서 Media Engine(프레임 서버 모드, D3D11)을 돌려 BGRA 프레임을 넘긴다. 화면·컨트롤·자막은 `src/app/video.rs`, 자막 해석은 코어 `subtitle.rs`다(`SPEC.md` §7.6).
+- 동영상: 코어 `video.rs`가 Media Foundation Source Reader로 포스터 JPEG sidecar를 만들고(목록·썸네일·캐시는 이미지와 같은 경로), 앱 `src/platform/windows/video.rs`가 세션마다 전용 스레드에서 Media Engine(프레임 서버 모드, D3D11)을 돌려 BGRA 프레임을 넘긴다. 엔진은 프레임을 CPU 읽기용 텍스처 3장에 돌려 가며 복사하고 GPU를 기다리지 않고 꺼낸다. 화면·컨트롤·자막은 `src/app/video.rs`, 자막 파일 해석은 코어 `subtitle.rs`, MKV·WebM 안 자막 트랙 읽기는 코어 `mkv_subtitle.rs`다(`SPEC.md` §7.6).
 - 단축키는 GPUI 키맵 대신 `src/keys.rs`에서 설정 맵을 직접 찾습니다. 파일 열기 대화상자는 `rfd`를 쓰고, Win/Super 키는 사용하지 않습니다(§14.3).
 - 고대비와 모션 최소화는 Windows 설정을 따릅니다(`src/platform/`, `system.rs`). 테마가 '시스템'이면 OS 밝기 변경을 즉시 반영합니다.
 - 플랫폼 계층은 `app/src/platform/mod.rs`의 공개 함수 집합을 `windows.rs`가 구현합니다. 항상 위는 항상 지원됩니다(`ALWAYS_ON_TOP_SUPPORTED`).

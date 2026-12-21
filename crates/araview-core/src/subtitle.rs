@@ -185,6 +185,11 @@ fn parse_blocks(text: &str) -> Subtitles {
     Subtitles::from_cues(cues)
 }
 
+/// 여러 행 글자의 서식을 지우고 빈 행을 버린다. 영상 안 자막(`mkv_subtitle`)도 쓴다.
+pub(crate) fn clean_text(text: &str) -> String {
+    clean_lines(text.lines().map(str::to_owned))
+}
+
 /// 행마다 서식을 지우고 빈 행을 버린다.
 fn clean_lines(lines: impl Iterator<Item = String>) -> String {
     lines

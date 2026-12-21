@@ -126,8 +126,13 @@ fn apply_control(
         }
         "wait" => {}
         "resetFrames" => {
-            // 프레임 통계를 지워 벤치 측정을 새로 시작한다(디버그 빌드 전용).
-            view.update(cx, |this, _| this.frame_stats.reset());
+            // 프레임 통계(GPUI와 동영상 엔진)를 지워 벤치 측정을 새로 시작한다(디버그 빌드 전용).
+            view.update(cx, |this, _| {
+                this.frame_stats.reset();
+                if let Some(session) = this.video.as_ref() {
+                    session.reset_frame_stats();
+                }
+            });
         }
         other => return Err(format!("unknown cmd {other:?}")),
     }

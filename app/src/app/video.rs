@@ -8,8 +8,10 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use araview_core::file_identity::FileIdentity;
+use araview_core::mkv_subtitle;
 use araview_core::subtitle::{self, Subtitles};
 use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -21,7 +23,7 @@ use smallvec::smallvec;
 
 use super::AraView;
 use crate::assets::Ph;
-use crate::i18n::{t, t_with};
+use crate::i18n::{Language, language, t, t_with};
 use crate::platform::{PlaybackState, VideoEngine, VideoError, VideoFrame, VideoOptions};
 use crate::settings::{SettingsStore, VideoProgress, ViewMode};
 use crate::toast::{Toast, WindowToast, push_timed_notification};
@@ -123,17 +125,118 @@ pub(super) fn format_offset(offset_ms: i64) -> String {
     )
 }
 
-/// 자막 상태. 파일 목록은 세션을 열 때 한 번 찾는다.
+/// 고를 수 있는 자막 하나.
+#[derive(Clone)]
+enum SubtitleTrack {
+    /// 동영상 옆에서 찾았거나 직접 연 자막 파일.
+    File(PathBuf),
+    /// 영상 안에 든 자막 트랙. 세션을 열 때 내용까지 읽어 둔다.
+    Embedded {
+        number: u64,
+        label: String,
+        cues: Arc<Subtitles>,
+    },
+}
+
+/// 자막 트랙을 가리키는 값. 켠 자막과 메뉴의 체크 표시를 맞춘다.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum SubtitleKey {
+    File(PathBuf),
+    Embedded(u64),
+}
+
+impl SubtitleTrack {
+    fn key(&self) -> SubtitleKey {
+        match self {
+            Self::File(path) => SubtitleKey::File(path.clone()),
+            Self::Embedded { number, .. } => SubtitleKey::Embedded(*number),
+        }
+    }
+
+    /// 자막 메뉴와 알림에 보일 이름.
+    fn label(&self, source: &Path) -> String {
+        match self {
+            Self::File(path) => subtitle::sidecar_label(source, path),
+            Self::Embedded { label, .. } => {
+                t_with("viewer.video.subtitleEmbedded", &[("name", label)]).to_string()
+            }
+        }
+    }
+}
+
+impl SubtitleKey {
+    /// 진단에 싣는 값. 파일은 경로, 영상 안 자막은 `embedded:트랙 번호`다.
+    fn describe(&self) -> String {
+        match self {
+            Self::File(path) => path.to_string_lossy().into_owned(),
+            Self::Embedded(number) => format!("embedded:{number}"),
+        }
+    }
+}
+
+/// 버려지면 영상 안 자막 읽기를 멈추게 한다.
+struct CancelOnDrop(Arc<AtomicBool>);
+
+impl Default for CancelOnDrop {
+    fn default() -> Self {
+        Self(Arc::new(AtomicBool::new(false)))
+    }
+}
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// 자막 상태. 자막 파일과 영상 안 자막은 세션을 열 때 한 번 찾는다.
 #[derive(Default)]
 struct SubtitleState {
-    /// 동영상 옆에서 찾은 자막 파일.
-    tracks: Vec<PathBuf>,
-    /// 지금 켠 자막 파일과 그 내용.
-    active: Option<(PathBuf, Arc<Subtitles>)>,
+    /// 고를 수 있는 자막. 자막 파일이 먼저이고 영상 안 자막은 영상 속 순서다.
+    tracks: Vec<SubtitleTrack>,
+    /// 자동으로 켤 영상 안 자막(트랙 번호).
+    preferred_embedded: Option<u64>,
+    /// 지금 켠 자막과 그 내용.
+    active: Option<(SubtitleKey, Arc<Subtitles>)>,
     /// 자막을 늦추는 시간(ms). 음수면 빠르게 보인다.
     offset_ms: i64,
     /// 늦게 끝난 읽기가 새 선택을 덮지 않게 한다.
     seq: u64,
+    /// 사용자가 자막을 직접 켜거나 껐다. 그 뒤로는 자동으로 켜지 않는다.
+    chosen: bool,
+    /// 세션이 닫히면 영상 안 자막 읽기를 멈춘다.
+    cancel: CancelOnDrop,
+}
+
+impl SubtitleState {
+    /// `C`로 켤 자막: 첫 자막 파일, 없으면 고른 영상 안 자막.
+    fn default_track(&self) -> Option<SubtitleTrack> {
+        self.tracks
+            .iter()
+            .find(|track| matches!(track, SubtitleTrack::File(_)))
+            .or_else(|| {
+                self.tracks.iter().find(|track| {
+                    matches!(track, SubtitleTrack::Embedded { number, .. }
+                        if Some(*number) == self.preferred_embedded)
+                })
+            })
+            .or(self.tracks.first())
+            .cloned()
+    }
+
+    fn has_files(&self) -> bool {
+        self.tracks
+            .iter()
+            .any(|track| matches!(track, SubtitleTrack::File(_)))
+    }
+}
+
+/// 영상 안 자막을 자동으로 고를 때 앞세울 언어(UI 언어).
+fn preferred_languages() -> &'static [&'static str] {
+    match language() {
+        Language::Ko => &["ko", "kor"],
+        Language::En => &["en", "eng"],
+    }
 }
 
 /// 화면에 올라온 동영상 하나의 재생 세션.
@@ -171,8 +274,14 @@ impl VideoSession {
         cues.text_at(ms)
     }
 
+    /// 엔진 프레임 통계를 지운다(개발 빌드 제어 채널의 `resetFrames`).
+    pub(super) fn reset_frame_stats(&self) {
+        self.engine.reset_frame_stats();
+    }
+
     /// 상태 진단(개발 빌드 제어 채널).
     pub(super) fn diagnostics(&self) -> serde_json::Value {
+        let stats = self.engine.frame_stats();
         serde_json::json!({
             "playing": self.state.playing(),
             "ready": self.state.ready,
@@ -189,9 +298,26 @@ impl VideoSession {
                 let size = image.size(0);
                 serde_json::json!({ "width": size.width.0, "height": size.height.0 })
             }),
-            "subtitle": self.subtitles.active.as_ref().map(|(path, _)| path.to_string_lossy().into_owned()),
+            "subtitle": self.subtitles.active.as_ref().map(|(key, _)| key.describe()),
             "subtitleTracks": self.subtitles.tracks.len(),
+            "embeddedSubtitleTracks": self
+                .subtitles
+                .tracks
+                .iter()
+                .filter(|track| matches!(track, SubtitleTrack::Embedded { .. }))
+                .count(),
             "subtitleOffsetMs": self.subtitles.offset_ms,
+            "engineFrames": {
+                "delivered": stats.delivered,
+                "dropped": stats.dropped,
+                "frameRate": self.state.frame_rate,
+                "intervalAvgMs": stats.interval_avg_ms(),
+                "intervalMaxMs": stats.interval_max_ms,
+                "copyAvgMs": stats.copy_avg_ms(),
+                "copyMaxMs": stats.copy_max_ms,
+                "latencyAvgMs": stats.latency_avg_ms(),
+                "latencyMaxMs": stats.latency_max_ms,
+            },
             "error": self.state.error.as_ref().map(|error| format!("{error:?}")),
         })
     }
@@ -382,17 +508,85 @@ impl AraView {
                 cx,
             );
         }
-        // 같은 이름의 자막 파일을 찾고, 설정이 켜져 있으면 첫 파일을 연다.
-        let task = cx.background_spawn(async move { subtitle::find_sidecars(&source) });
+        // 같은 이름의 자막 파일과 영상 안 자막을 찾는다. 설정이 켜져 있으면 첫
+        // 자막 파일을, 없으면 영상 안 자막 하나를 켠다.
+        let cancel = self
+            .video
+            .as_ref()
+            .map(|session| session.subtitles.cancel.0.clone())
+            .unwrap_or_default();
+        let sidecars = cx.background_spawn({
+            let source = source.clone();
+            async move { subtitle::find_sidecars(&source) }
+        });
+        let embedded = mkv_subtitle::is_matroska(&source).then(|| {
+            let source = source.clone();
+            cx.background_spawn(async move { mkv_subtitle::read_tracks(&source, &cancel) })
+        });
         cx.spawn_in(window, async move |this, cx| {
-            let tracks = task.await;
+            let files = sidecars.await;
             this.update_in(cx, |this, window, cx| {
-                let Some(session) = this.video.as_mut().filter(|s| s.index == index) else {
+                let Some(session) = this
+                    .video
+                    .as_mut()
+                    .filter(|s| s.index == index && s.source == source)
+                else {
                     return;
                 };
+                let mut tracks: Vec<SubtitleTrack> =
+                    files.into_iter().map(SubtitleTrack::File).collect();
+                tracks.append(&mut session.subtitles.tracks);
                 session.subtitles.tracks = tracks;
-                if auto_subtitles && let Some(first) = session.subtitles.tracks.first().cloned() {
+                if auto_subtitles
+                    && !session.subtitles.chosen
+                    && let Some(SubtitleTrack::File(first)) = session.subtitles.tracks.first()
+                {
+                    let first = first.clone();
                     this.load_subtitle(first, false, window, cx);
+                }
+                cx.notify();
+            })
+            .ok();
+            let Some(embedded) = embedded else {
+                return;
+            };
+            let result = embedded.await;
+            this.update_in(cx, |this, _, cx| {
+                let Some(session) = this
+                    .video
+                    .as_mut()
+                    .filter(|s| s.index == index && s.source == source)
+                else {
+                    return;
+                };
+                let found = match result {
+                    Ok(found) => found,
+                    Err(error) => {
+                        // 영상은 Media Engine이 따로 연다. 자막만 없이 둔다.
+                        log::warn!("[video] embedded subtitles failed: {}", error.message);
+                        return;
+                    }
+                };
+                let subtitles = &mut session.subtitles;
+                subtitles.preferred_embedded =
+                    mkv_subtitle::preferred_track(&found, preferred_languages())
+                        .map(|at| found[at].number);
+                subtitles
+                    .tracks
+                    .extend(found.into_iter().map(|track| SubtitleTrack::Embedded {
+                        number: track.number,
+                        label: track.label(),
+                        cues: Arc::new(track.subtitles),
+                    }));
+                if auto_subtitles
+                    && !subtitles.chosen
+                    && subtitles.active.is_none()
+                    && !subtitles.has_files()
+                    && let Some(track) = subtitles.default_track()
+                    && let SubtitleTrack::Embedded { cues, .. } = &track
+                {
+                    subtitles.seq += 1;
+                    subtitles.active = Some((track.key(), cues.clone()));
                 }
                 cx.notify();
             })
@@ -635,6 +829,7 @@ impl AraView {
         let Some(session) = self.video.as_mut() else {
             return;
         };
+        session.subtitles.chosen = true;
         if session.subtitles.active.is_some() {
             session.subtitles.active = None;
             session.subtitles.seq += 1;
@@ -642,8 +837,8 @@ impl AraView {
             cx.notify();
             return;
         }
-        match session.subtitles.tracks.first().cloned() {
-            Some(path) => self.load_subtitle(path, true, window, cx),
+        match session.subtitles.default_track() {
+            Some(track) => self.use_subtitle(track, true, window, cx),
             None => window.toast(Toast::info(t("toast.video.subtitlesMissing")), cx),
         }
     }
@@ -697,11 +892,20 @@ impl AraView {
                 };
                 match result {
                     Ok(cues) => {
-                        if !session.subtitles.tracks.contains(&path) {
-                            session.subtitles.tracks.push(path.clone());
+                        let track = SubtitleTrack::File(path);
+                        let key = track.key();
+                        if !session.subtitles.tracks.iter().any(|t| t.key() == key) {
+                            // 직접 연 파일은 다른 자막 파일 뒤, 영상 안 자막 앞에 둔다.
+                            let at = session
+                                .subtitles
+                                .tracks
+                                .iter()
+                                .position(|t| matches!(t, SubtitleTrack::Embedded { .. }))
+                                .unwrap_or(session.subtitles.tracks.len());
+                            session.subtitles.tracks.insert(at, track.clone());
                         }
-                        let name = subtitle::sidecar_label(&session.source, &path);
-                        session.subtitles.active = Some((path, Arc::new(cues)));
+                        let name = track.label(&session.source);
+                        session.subtitles.active = Some((key, Arc::new(cues)));
                         if announce {
                             window.toast(
                                 Toast::info(t_with("toast.video.subtitlesOn", &[("name", &name)])),
@@ -744,23 +948,53 @@ impl AraView {
             let file = dialog.await?;
             let path = file.path().to_path_buf();
             this.update_in(cx, |this, window, cx| {
-                this.load_subtitle(path, true, window, cx)
+                this.use_subtitle(SubtitleTrack::File(path), true, window, cx)
             })
             .ok()
         })
         .detach();
     }
 
-    fn select_subtitle(
+    /// 사용자가 고른 자막을 켠다. 자막 파일은 읽어서, 영상 안 자막은 바로 켠다.
+    fn use_subtitle(
         &mut self,
-        path: Option<PathBuf>,
+        track: SubtitleTrack,
+        announce: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        match path {
-            Some(path) => self.load_subtitle(path, true, window, cx),
+        let Some(session) = self.video.as_mut() else {
+            return;
+        };
+        session.subtitles.chosen = true;
+        match track {
+            SubtitleTrack::File(path) => self.load_subtitle(path, announce, window, cx),
+            SubtitleTrack::Embedded { ref cues, .. } => {
+                let name = track.label(&session.source);
+                session.subtitles.seq += 1;
+                session.subtitles.active = Some((track.key(), cues.clone()));
+                if announce {
+                    window.toast(
+                        Toast::info(t_with("toast.video.subtitlesOn", &[("name", &name)])),
+                        cx,
+                    );
+                }
+                cx.notify();
+            }
+        }
+    }
+
+    fn select_subtitle(
+        &mut self,
+        track: Option<SubtitleTrack>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match track {
+            Some(track) => self.use_subtitle(track, true, window, cx),
             None => {
                 if let Some(session) = self.video.as_mut() {
+                    session.subtitles.chosen = true;
                     session.subtitles.active = None;
                     session.subtitles.seq += 1;
                 }
@@ -891,7 +1125,7 @@ impl AraView {
             .subtitles
             .active
             .as_ref()
-            .map(|(path, _)| path.clone());
+            .map(|(key, _)| key.clone());
         let offset_ms = session.subtitles.offset_ms;
         let source = session.source.clone();
         let fullscreen = window.is_fullscreen();
@@ -1033,7 +1267,7 @@ impl AraView {
                                     &view,
                                     &source,
                                     &subtitle_tracks,
-                                    active_subtitle.as_deref(),
+                                    active_subtitle.as_ref(),
                                     offset_ms,
                                     &tracks,
                                     window,
@@ -1063,8 +1297,8 @@ fn subtitle_menu(
     menu: PopupMenu,
     view: &Entity<AraView>,
     source: &Path,
-    tracks: &[PathBuf],
-    active: Option<&Path>,
+    tracks: &[SubtitleTrack],
+    active: Option<&SubtitleKey>,
     offset_ms: i64,
     audio: &[crate::platform::AudioTrack],
     window: &mut Window,
@@ -1080,16 +1314,15 @@ fn subtitle_menu(
     if tracks.is_empty() {
         menu = menu.item(PopupMenuItem::new(t("viewer.video.subtitleNone")).disabled(true));
     }
-    for path in tracks {
-        let label = subtitle::sidecar_label(source, path);
-        let chosen = path.clone();
-        menu = menu.item(
-            PopupMenuItem::new(label)
-                .checked(active == Some(path.as_path()))
-                .on_click(window.listener_for(view, move |this, _, window, cx| {
-                    this.select_subtitle(Some(chosen.clone()), window, cx)
-                })),
-        );
+    for track in tracks {
+        let label = track.label(source);
+        let checked = active == Some(&track.key());
+        let chosen = track.clone();
+        menu = menu.item(PopupMenuItem::new(label).checked(checked).on_click(
+            window.listener_for(view, move |this, _, window, cx| {
+                this.select_subtitle(Some(chosen.clone()), window, cx)
+            }),
+        ));
     }
     menu = menu
         .separator()

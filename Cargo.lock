@@ -385,6 +385,7 @@ version = "1.2.2"
 dependencies = [
  "criterion",
  "encoding_rs",
+ "flate2",
  "image",
  "jpeg-decoder",
  "jpeg-encoder",
