@@ -1,0 +1,38 @@
+<SAMI>
+<HEAD>
+<TITLE>AraView sample</TITLE>
+<STYLE TYPE="text/css">
+<!--
+P { margin-left:8pt; margin-right:8pt; text-align:center; }
+.KRCC { Name:Korean; lang:ko-KR; SAMIType:CC; }
+.ENCC { Name:English; lang:en-US; SAMIType:CC; }
+-->
+</STYLE>
+</HEAD>
+<BODY>
+<SYNC Start=0><P Class=KRCC>SMI 자막 1번 (0초~4초)
+<SYNC Start=0><P Class=ENCC>SMI English line 1
+<SYNC Start=4000><P Class=KRCC>&nbsp;
+<SYNC Start=4000><P Class=ENCC>&nbsp;
+<SYNC Start=5000><P Class=KRCC>SMI 자막 2번 (5초~9초)
+<SYNC Start=5000><P Class=ENCC>SMI English line 2
+<SYNC Start=9000><P Class=KRCC>&nbsp;
+<SYNC Start=9000><P Class=ENCC>&nbsp;
+<SYNC Start=10000><P Class=KRCC>SMI 자막 3번 (10초~14초)
+<SYNC Start=10000><P Class=ENCC>SMI English line 3
+<SYNC Start=14000><P Class=KRCC>&nbsp;
+<SYNC Start=14000><P Class=ENCC>&nbsp;
+<SYNC Start=15000><P Class=KRCC>SMI 자막 4번 (15초~19초)
+<SYNC Start=15000><P Class=ENCC>SMI English line 4
+<SYNC Start=19000><P Class=KRCC>&nbsp;
+<SYNC Start=19000><P Class=ENCC>&nbsp;
+<SYNC Start=20000><P Class=KRCC>SMI 자막 5번 (20초~24초)
+<SYNC Start=20000><P Class=ENCC>SMI English line 5
+<SYNC Start=24000><P Class=KRCC>&nbsp;
+<SYNC Start=24000><P Class=ENCC>&nbsp;
+<SYNC Start=25000><P Class=KRCC>SMI 자막 6번 (25초~29초)
+<SYNC Start=25000><P Class=ENCC>SMI English line 6
+<SYNC Start=29000><P Class=KRCC>&nbsp;
+<SYNC Start=29000><P Class=ENCC>&nbsp;
+</BODY>
+</SAMI>

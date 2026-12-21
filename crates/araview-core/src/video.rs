@@ -602,4 +602,56 @@ mod tests {
         assert_eq!((back.width, back.height), (2, 1));
         assert_eq!(back.bytes, vec![255, 0, 0, 0, 0, 255]);
     }
+
+    #[cfg(windows)]
+    fn sample(name: &str) -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../samples")
+            .join(name)
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn repo_landscape_sample_probes_and_decodes_a_poster() {
+        let source = sample("sample.mp4");
+        let info = probe(&source).expect("probe sample.mp4");
+        assert_eq!((info.width, info.height, info.rotation), (320, 180, 0));
+        assert!((info.duration_secs - 30.0).abs() < 0.2, "{info:?}");
+        assert!((info.frame_rate - 24.0).abs() < 0.1, "{info:?}");
+        let poster = decode_poster(&source).expect("poster of sample.mp4");
+        assert_eq!((poster.width, poster.height), (320, 180));
+        assert!(!is_mostly_dark(&poster));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn repo_portrait_sample_poster_stands_upright() {
+        // 휴대폰 세로 영상처럼 가로로 눕혀 저장하고 회전 행렬(시계 방향 90도)을 붙인 샘플이다.
+        // 바르게 세우면 위쪽 1/4이 노란 띠, 나머지가 파랑이다.
+        let source = sample("sample-portrait.mp4");
+        let info = probe(&source).expect("probe sample-portrait.mp4");
+        assert_eq!((info.width, info.height), (180, 320), "{info:?}");
+        let poster = decode_poster(&source).expect("poster of sample-portrait.mp4");
+        assert_eq!((poster.width, poster.height), (180, 320));
+        let pixel = |x: u32, y: u32| {
+            let at = ((y * poster.width + x) * 3) as usize;
+            [poster.bytes[at], poster.bytes[at + 1], poster.bytes[at + 2]]
+        };
+        let is_yellow = |[r, g, b]: [u8; 3]| r > 200 && g > 170 && b < 90;
+        let is_blue = |[r, _, b]: [u8; 3]| b > 100 && r < 90;
+        for (x, y) in [(8, 8), (171, 8), (8, 70), (171, 70)] {
+            assert!(
+                is_yellow(pixel(x, y)),
+                "({x}, {y}) {:?} should be yellow",
+                pixel(x, y)
+            );
+        }
+        for (x, y) in [(8, 120), (171, 120), (8, 250), (171, 250)] {
+            assert!(
+                is_blue(pixel(x, y)),
+                "({x}, {y}) {:?} should be blue",
+                pixel(x, y)
+            );
+        }
+    }
 }
