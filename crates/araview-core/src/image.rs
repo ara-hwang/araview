@@ -108,7 +108,7 @@ pub fn get_mime_type(path: &Path) -> Option<&'static str> {
         }
         "cbz" => Some("application/vnd.comicbook+zip"),
         "zip" => Some("application/zip"),
-        _ => None,
+        other => crate::video::mime_for_extension(other),
     }
 }
 
@@ -119,7 +119,10 @@ pub fn get_mime_type(path: &Path) -> Option<&'static str> {
 /// 확장자를 따른다.
 pub fn resolve_mime(path: &Path) -> Option<&'static str> {
     let by_ext = get_mime_type(path);
-    if by_ext.is_some_and(|m| m.starts_with("application/") || m == "image/svg+xml") {
+    // 동영상 컨테이너는 시그니처를 판별하지 않는다(MP4/MOV의 `ftyp`는 HEIF와 겹친다).
+    if by_ext.is_some_and(|m| {
+        m.starts_with("application/") || m == "image/svg+xml" || crate::video::is_video_mime(m)
+    }) {
         return by_ext;
     }
     // APNG는 PNG와 시그니처가 같다. 확장자가 밝혔거나 `acTL` 청크가 있으면 APNG다.
@@ -134,7 +137,7 @@ pub fn resolve_mime(path: &Path) -> Option<&'static str> {
 }
 
 pub fn paint_strategy(mime: &str) -> PaintStrategy {
-    if TRANSCODE_MIMES.contains(&mime) {
+    if TRANSCODE_MIMES.contains(&mime) || crate::video::is_video_mime(mime) {
         PaintStrategy::TranscodeJpeg
     } else {
         PaintStrategy::Native
@@ -304,9 +307,16 @@ pub fn is_archive_file(path: &Path) -> bool {
     )
 }
 
-/// 이미지이거나 아카이브인 경우 지원 파일로 간주
+/// 이미지, 아카이브, 동영상이면 지원 파일로 간주한다(폴더 목록, 드롭, 열기).
 pub fn is_supported_file(path: &Path) -> bool {
-    is_image_file(path) || is_archive_file(path)
+    match get_mime_type(path) {
+        Some(mime) => {
+            mime.starts_with("image/")
+                || mime.starts_with("application/")
+                || crate::video::is_video_mime(mime)
+        }
+        None => false,
+    }
 }
 
 #[cfg(test)]
@@ -314,24 +324,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn video_extensions_are_not_supported() {
-        for ext in ["mp4", "mov", "webm", "mkv", "avi"] {
+    fn video_extensions_are_supported_but_not_images() {
+        for ext in crate::video::VIDEO_EXTENSIONS {
             let path = Path::new("sample").with_extension(ext);
-            assert_eq!(get_mime_type(&path), None, "{ext}");
-            assert!(!is_supported_file(&path), "{ext}");
-            assert!(!SUPPORTED_EXTENSIONS.contains(&ext), "{ext}");
+            let mime = get_mime_type(&path).unwrap_or_else(|| panic!("{ext}"));
+            assert!(mime.starts_with("video/"), "{ext}");
+            assert!(is_supported_file(&path), "{ext}");
+            // 이미지 확장자 목록(파일 연결, 탐색기 썸네일, 아카이브 엔트리)에는 들지 않는다.
+            assert!(!is_image_file(&path), "{ext}");
+            assert!(!SUPPORTED_EXTENSIONS.contains(ext), "{ext}");
+            assert_eq!(paint_strategy(mime), PaintStrategy::TranscodeJpeg, "{ext}");
         }
     }
 
     #[test]
-    fn video_files_are_rejected_by_the_image_loader() {
+    fn video_mime_follows_the_extension_without_sniffing() {
         let dir = tempfile::tempdir().expect("임시 디렉터리");
-        for ext in ["mp4", "mov", "webm", "mkv", "avi"] {
-            let path = dir.path().join(format!("sample.{ext}"));
-            std::fs::write(&path, b"not an image").expect("테스트 파일 쓰기");
-            let error = load_viewable(&path).expect_err(ext);
-            assert_eq!(error.code, ErrorCode::Unsupported, "{ext}");
-        }
+        // MP4의 `ftyp` 상자는 HEIF/AVIF와 같은 모양이라 내용 판별에 맡기지 않는다.
+        let path = dir.path().join("clip.mp4");
+        std::fs::write(&path, b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00")
+            .expect("테스트 파일 쓰기");
+        assert_eq!(resolve_mime(&path), Some("video/mp4"));
     }
 
     #[test]

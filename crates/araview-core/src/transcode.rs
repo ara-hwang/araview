@@ -16,6 +16,7 @@ pub enum Decoder {
     Raster,
     Jxl,
     Raw,
+    Video,
 }
 
 /// Decoder for the file, by MIME. AVIF (libheif) and JPEG XL are decoded here
@@ -27,6 +28,7 @@ pub fn decoder_for(path: &Path) -> Option<Decoder> {
         crate::jxl::JXL_MIME => Some(Decoder::Jxl),
         crate::raw::RAW_MIME => Some(Decoder::Raw),
         mime if is_raster_mime(mime) => Some(Decoder::Raster),
+        mime if crate::video::is_video_mime(mime) => Some(Decoder::Video),
         _ => None,
     }
 }
@@ -56,6 +58,7 @@ fn spec_for(decoder: Decoder) -> &'static SidecarSpec {
         Decoder::Raster => &crate::raster_sidecar::SPEC,
         Decoder::Jxl => &crate::jxl::SPEC,
         Decoder::Raw => &crate::raw::SPEC,
+        Decoder::Video => &crate::video::SPEC,
     }
 }
 
@@ -65,6 +68,7 @@ pub fn ensure_paint(source: &Path, mime: &str) -> Result<PathBuf, AppError> {
         crate::psd_sidecar::PSD_MIME => Decoder::Psd,
         crate::raw::RAW_MIME => Decoder::Raw,
         mime if is_raster_mime(mime) => Decoder::Raster,
+        mime if crate::video::is_video_mime(mime) => Decoder::Video,
         _ => Decoder::Heif,
     };
     spec_for(decoder).ensure(source)
@@ -99,5 +103,7 @@ mod tests {
         assert_eq!(decoder_for(Path::new("a.exr")), Some(Decoder::Raster));
         assert_eq!(decoder_for(Path::new("a.qoi")), Some(Decoder::Raster));
         assert_eq!(decoder_for(Path::new("a.png")), None);
+        assert_eq!(decoder_for(Path::new("a.mp4")), Some(Decoder::Video));
+        assert_eq!(decoder_for(Path::new("a.MKV")), Some(Decoder::Video));
     }
 }

@@ -309,6 +309,12 @@
       "applyAll": "Apply to all supported formats",
       "dllMissing": "Thumbnail DLL not found. Bundled with the installer. For development, build it with cargo build -p araview-thumb.",
       "note": "After applying, restart Explorer or clear the thumbnail cache to see the change."
+    },
+    "video": {
+      "title": "Video",
+      "autoplay": "Play when opened",
+      "loop": "Loop playback",
+      "subtitles": "Turn on subtitles with the same name automatically"
     }
   },
   "home": {
@@ -356,6 +362,30 @@
       "empty": "No images to show",
       "noResults": "No matching files",
       "failed": "Failed"
+    },
+    "video": {
+      "play": "Play",
+      "pause": "Pause",
+      "replay": "Play from the start",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "volume": "Volume",
+      "speed": "Playback speed",
+      "speedValue": "{{rate}}×",
+      "loopOn": "Turn off loop",
+      "loopOff": "Turn on loop",
+      "subtitles": "Subtitles",
+      "subtitlesOff": "Subtitles off",
+      "subtitleOpen": "Open subtitle file…",
+      "subtitleNone": "No subtitle file with the same name",
+      "subtitleDelay": "Sync {{offset}} s",
+      "subtitleDelayReset": "Reset sync",
+      "audioTrack": "Audio track",
+      "track": "Track {{index}}",
+      "fullscreen": "Toggle fullscreen",
+      "seek": "Playback position",
+      "unsupported": "This video can't be played. Windows may not have the codec (video extension) for this format installed.",
+      "failed": "The video couldn't be played."
     }
   },
   "exif": {
@@ -464,11 +494,11 @@
     "toggleExif": "Toggle EXIF Panel",
     "toggleGrid": "Toggle Thumbnail Grid",
     "toggleDock": "Toggle Image List Dock",
-    "gifPlayPause": "Play or Pause Animation",
+    "gifPlayPause": "Play or Pause",
     "gifPlay": "Play",
     "gifPause": "Pause",
-    "gifPrevFrame": "Previous Animation Frame",
-    "gifNextFrame": "Next Animation Frame",
+    "gifPrevFrame": "Previous Frame",
+    "gifNextFrame": "Next Frame",
     "toggleFullscreen": "Toggle Fullscreen",
     "toggleAlwaysOnTop": "Toggle Always on Top",
     "copyImage": "Copy Image",
@@ -486,7 +516,19 @@
     "ocrHighlight": "Highlight/Clear Recognized Text",
     "toggleCover": "Set or Unset Current Page as Cover",
     "setCover": "Set This Page as Cover",
-    "unsetCover": "Unset Cover"
+    "unsetCover": "Unset Cover",
+    "videoSeekBack": "Seek Back 5 Seconds",
+    "videoSeekForward": "Seek Forward 5 Seconds",
+    "videoVolumeUp": "Volume Up",
+    "videoVolumeDown": "Volume Down",
+    "videoToggleMute": "Toggle Mute",
+    "videoSpeedDown": "Slower Playback",
+    "videoSpeedUp": "Faster Playback",
+    "videoSpeedReset": "Normal Playback Speed",
+    "videoToggleLoop": "Toggle Loop",
+    "videoToggleSubtitles": "Toggle Subtitles",
+    "videoSubtitleDelayMinus": "Subtitles 0.1 s Earlier",
+    "videoSubtitleDelayPlus": "Subtitles 0.1 s Later"
   },
   "palette": {
     "title": "Command Palette",
@@ -616,6 +658,19 @@
       "set": "Set as cover",
       "unset": "Cover unset",
       "fail": "Could not save the cover setting"
+    },
+    "video": {
+      "speed": "Playback speed {{rate}}×",
+      "volume": "Volume {{percent}}%",
+      "muted": "Muted",
+      "loopOn": "Loop on",
+      "loopOff": "Loop off",
+      "subtitlesOn": "Subtitles on: {{name}}",
+      "subtitlesOff": "Subtitles off",
+      "subtitlesMissing": "No subtitle file found",
+      "subtitleDelay": "Subtitle sync {{offset}} s",
+      "subtitleFail": "Couldn't read the subtitles",
+      "copyFrame": "Copied the current frame"
     }
   },
   "confirm": {
@@ -635,7 +690,10 @@
     }
   },
   "picker": {
-    "images": "Images"
+    "supported": "Supported files",
+    "images": "Images",
+    "videos": "Videos",
+    "subtitles": "Subtitles"
   },
   "ext": {
     "png": "PNG image",

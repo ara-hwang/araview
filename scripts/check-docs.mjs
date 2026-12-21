@@ -8,7 +8,7 @@ import { dirname, join } from "node:path"
  *
  * 검사 항목:
  * 1. 버전 일치 (app/Cargo.toml, Cargo.lock)
- * 2. 지원 확장자 일치 (image.rs, SPEC.md §2 표)
+ * 2. 지원 확장자 일치 (image.rs와 video.rs, SPEC.md §2 표)
  * 3. 설정 키 일치 (SPEC.md §13 표, settings.rs Settings)
  * 4. 단축키 기본값 일치 (SPEC.md §14.1 표, settings.rs DEFAULT_SHORTCUTS)
  * 5. 완료 plan 잔류 금지 (docs/plans 아래 .md 없음)
@@ -82,13 +82,20 @@ function tableNames(section) {
 
 /** 2. 지원 확장자 */
 {
-  const imageRs = read("crates/araview-core/src/image.rs")
-  const arrStart = imageRs.indexOf("SUPPORTED_EXTENSIONS")
-  const arrEnd = imageRs.indexOf("];", arrStart)
-  const code = [...imageRs.slice(arrStart, arrEnd).matchAll(/"([a-z0-9]+)"/g)].map((m) => m[1])
+  const extensions = (rel, name) => {
+    const source = read(rel)
+    const start = source.indexOf(name)
+    const end = source.indexOf("];", start)
+    return [...source.slice(start, end).matchAll(/"([a-z0-9]+)"/g)].map((m) => m[1])
+  }
+  // 이미지·아카이브(SUPPORTED_EXTENSIONS)와 동영상(VIDEO_EXTENSIONS)을 함께 대조한다.
+  const code = [
+    ...extensions("crates/araview-core/src/image.rs", "SUPPORTED_EXTENSIONS"),
+    ...extensions("crates/araview-core/src/video.rs", "VIDEO_EXTENSIONS"),
+  ]
   const spec = read("SPEC.md")
   const documented = tableNames(specSection(spec, 2))
-  checkSetEqual("확장자", "image.rs", code, "SPEC.md §2", documented)
+  checkSetEqual("확장자", "image.rs·video.rs", code, "SPEC.md §2", documented)
 }
 
 /** 3. 설정 키 */

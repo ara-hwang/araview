@@ -482,6 +482,7 @@ impl AraView {
             "playing": self.anim.is_playing(),
             "frame": self.anim.frame(),
             "loopsDone": self.anim.loops_done(),
+            "video": self.video.as_ref().map(|session| session.diagnostics()),
             "opening": self.opening.is_some(),
             "pagesLoaded": self.pages.len(),
             "webtoon": { "anchor": self.wt_anchor, "offset": self.wt_offset },

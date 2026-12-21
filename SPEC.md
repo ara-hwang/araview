@@ -20,7 +20,7 @@
 
 ## 2. 지원 포맷
 
-총 49개 확장자(이미지 47종 + 아카이브 2종). 진실은 `crates/araview-core/src/image.rs` (`SUPPORTED_EXTENSIONS`, `get_mime_type`).
+총 64개 확장자(이미지 47종 + 아카이브 2종 + 동영상 15종). 진실은 `crates/araview-core/src/image.rs` (`SUPPORTED_EXTENSIONS`, `get_mime_type`)와 동영상은 `crates/araview-core/src/video.rs`(`VIDEO_EXTENSIONS`).
 
 ### 2.1 순수 이미지 47종
 
@@ -63,23 +63,43 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 
 백엔드 판별:
 
-- MIME은 확장자를 1차로 보되, 렌더 경로를 정하는 `resolve_mime`(`image.rs`)이 파일 선두 32바이트 시그니처(`sniff.rs`)로 보정한다. 이름이 바뀐 파일(HEIC를 `.jpg`로 저장 등)이나 확장자 없는 파일도 올바른 경로를 탄다. PNG 시그니처 파일은 확장자가 `apng`이거나 첫 `IDAT` 앞에 `acTL` 청크가 있으면 `image/apng`로 보고한다(확장자가 `.png`인 APNG 포함). Radiance HDR(`#?RADIANCE`)은 시그니처로 판별한다. 시그니처가 불확실한 SVG, 아카이브, TGA, PNM, HEIF/AVIF 공용 브랜드(`mif1`)는 확장자를 따른다. 비지원 동영상 시그니처는 판별하지 않는다.
+- MIME은 확장자를 1차로 보되, 렌더 경로를 정하는 `resolve_mime`(`image.rs`)이 파일 선두 32바이트 시그니처(`sniff.rs`)로 보정한다. 이름이 바뀐 파일(HEIC를 `.jpg`로 저장 등)이나 확장자 없는 파일도 올바른 경로를 탄다. PNG 시그니처 파일은 확장자가 `apng`이거나 첫 `IDAT` 앞에 `acTL` 청크가 있으면 `image/apng`로 보고한다(확장자가 `.png`인 APNG 포함). Radiance HDR(`#?RADIANCE`)은 시그니처로 판별한다. 시그니처가 불확실한 SVG, 아카이브, TGA, PNM, HEIF/AVIF 공용 브랜드(`mif1`)는 확장자를 따른다. 동영상은 시그니처를 판별하지 않고 확장자를 따른다(MP4/MOV의 `ftyp` 상자는 HEIF/AVIF와 같은 모양이다).
 
 - `is_image_file`: `image/` MIME인 지원 파일.
 - `is_archive_file`: 아카이브 MIME 해당.
-- `is_supported_file`: 지원 이미지 또는 아카이브.
+- `is_supported_file`: 지원 이미지, 아카이브 또는 동영상(`video::is_video_file`). 폴더 목록·드롭·열기가 쓴다. 아카이브 엔트리 목록은 `is_image_file`만 쓰므로 아카이브 안의 동영상은 목록에 넣지 않는다.
 
 ### 2.3 제외 포맷
 
 - PSB는 제외 유지.
   - PSB: 실제 PSB는 `8BPS` + version 2인데 디코더가 없어 진입 차단한다(`psd` 크레이트는 PSD만 지원).
-- 동영상 컨테이너(MP4, MOV, WebM, Matroska, AVI)는 지원하지 않으며 폴더 목록과 파일 연결에도 포함하지 않는다.
+- 동영상은 재생만 지원하고(2.4절, 7.6절) 파일 연결(`SUPPORTED_EXTENSIONS` 기준, §20)과 탐색기 썸네일 등록에는 넣지 않는다. 동영상 썸네일은 Windows가 이미 만든다.
 - RAW는 두 단계로 표시한다.
   1. `raw.rs`가 TIFF 구조(IFD0, 다음 IFD, SubIFD)를 돌며 SOF0~2 JPEG를 모아 픽셀 수가 가장 큰 것을 쓴다. 무손실 JPEG(SOF3)인 센서 데이터는 거부한다. TIFF 기반이 아닌 CR3(ISO-BMFF)와 RAF는 IFD 순회에 걸리지 않아 파일 앞 256MiB를 훑어 JPEG를 찾고, 이때 Orientation은 적용하지 않는다. CR3는 THMB·PRVW가 일반 JPEG인 기종(EOS M50/R100 등 Digic 8 세대)이 이 단계에서 열린다.
   2. 1단계에서 미리보기를 못 찾으면 rawler(dnglab의 순수 Rust RAW 라이브러리, LGPL-2.1)로 폴백한다: 카메라 제작 미리보기 → 썸네일 → 센서 데이터 현상(sRGB) 순서로 내려준다. R8 등 Digic X 세대의 HEVC 코딩 미리보기와 IIQ·3FR·DCR·KDC는 이 폴백에서 열리고, RAF 등의 방향도 폴백에서는 rawler가 주는 값을 따른다. 폴백은 파일당 1회 sidecar를 만들어 재사용한다. MRW는 rawler 카메라 DB에 없는 기종(공개 샘플 Dynax 5D 확인)은 `unsupported`다.
 - 센서 데이터 현상용 디코더 크레이트 중 rawler(LGPL-2.1)만 폴백으로 사용한다(`deny.toml`, `about.toml` 허용). rawloader(LGPL-2.1)와 zenraw(AGPL-3.0)는 포함하지 않는다.
 - 구조 파악과 기종별 동작 확인은 CC0 공개 샘플(<https://raw.pixls.us>)의 실물 파일로 했고, CR3 컨테이너 구조와 THMB·PRVW 미리보기 위치는 <https://github.com/lclevy/canon_cr3> 참고다.
 - PSD, TGA, DDS, EXR, QOI, HDR, PNM, RAW는 JPEG sidecar 미리보기로만 표시한다(PSD는 합성 이미지, EXR·HDR은 8비트 변환, RAW는 내장 JPEG 미리보기 또는 rawler 결과). 앱은 어떤 포맷도 편집·저장하지 않는다.
+
+### 2.4 동영상 15종
+
+| 확장자                 | MIME               | 비고                                 |
+| ---------------------- | ------------------ | ------------------------------------ |
+| `mp4`                  | `video/mp4`        | MPEG-4                               |
+| `m4v`                  | `video/x-m4v`      | MPEG-4                               |
+| `mov`                  | `video/quicktime`  | QuickTime                            |
+| `mkv`                  | `video/x-matroska` | Matroska                             |
+| `webm`                 | `video/webm`       | WebM(VP8/VP9/AV1 코덱 확장 필요)     |
+| `avi`                  | `video/x-msvideo`  | AVI                                  |
+| `wmv`                  | `video/x-ms-wmv`   | Windows Media                        |
+| `asf`                  | `video/x-ms-asf`   | Windows Media                        |
+| `mpg`, `mpeg`          | `video/mpeg`       | MPEG-1/2                             |
+| `ts`, `m2ts`, `mts`    | `video/mp2t`       | MPEG 전송 스트림(AVCHD 포함)         |
+| `3gp`                  | `video/3gpp`       | 3GPP                                 |
+| `3g2`                  | `video/3gpp2`      | 3GPP2                                |
+
+- 재생은 Windows Media Foundation(Media Engine)이 맡는다. 컨테이너는 Windows 11이 기본으로 열지만, 코덱(HEVC, VP9, AV1 등)은 Microsoft Store의 비디오 확장이 설치돼 있어야 열린다. 열 수 없으면 재생 오류(7.6절)로 알린다.
+- 표시 경로는 HEIC/PSD/RAW와 같은 JPEG sidecar다(`TranscodeJpeg`, `transcode::Decoder::Video`). 코어(`video.rs`)가 Source Reader로 영상 트랙의 포스터 프레임 하나를 RGB로 디코드해 sidecar로 발행하고, 썸네일·히스토그램·클립보드 대체 경로도 이 sidecar를 쓴다. 포스터 위치는 길이의 10%(최대 30초)이며, 평균 밝기가 16/255 미만으로 거의 검으면 길이의 5%씩 뒤를 두 번 더 본다. 화소 비율(PAR)과 회전 메타데이터(`MF_MT_VIDEO_ROTATION`)를 포스터에 반영하므로 `ImageInfo.width/height`는 화면에 보이는 크기다.
 
 ## 3. 화면
 
@@ -276,6 +296,22 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 - 단일/다중 프레임 판정과 반복 횟수는 디코더 트랙 정보를 따르고, 유한 반복 애니메이션은 마지막 회차에서 멈춘다.
 - 좁은 창에서 헤더는 500 논리 px 최소 폭에서도 좌측 파일 메뉴, 우측 팔레트/설정/항상 위 메뉴와 창 최소화·최대화·닫기 캡션 버튼을 유지한다. 690px 미만에서는 맞춤/줌, 840px 미만에서는 보기 모드, 1010px 미만에서는 회전/반전 그룹을 차례로 숨긴다. 양쪽 보기에서는 맞춤과 회전/반전 버튼이 화면 밖으로 숨기지 않고 비활성화만 한다(두 장 보기에서는 배율이 화면 맞춤 대비 상대값이라 두 기능이 적용되지 않고, 버튼을 숨기면 모드를 바꿀 때 다른 버튼이 옮겨 가기 때문이다). 같은 명령(가로·세로·화면 맞춤, 회전, 반전)은 양쪽 보기에서 단축키·우클릭 메뉴(비활성 표시)·명령 팔레트(목록에서 뺌)로도 실행하지 않는다. 애니메이션 재생 제어(재생/정지, 프레임 이동, 프레임 카운터)는 헤더가 아니라 하단 독에 표시한다. 어느 폭에서도 우측 메뉴가 캡션 버튼과 겹치지 않아야 한다. 좁은 폭에서 숨긴 그룹의 기능도 단축키와 명령 팔레트로는 항상 쓸 수 있다.
 
+### 7.6 동영상 재생
+
+진실: `app/src/app/video.rs`(화면·동작), `app/src/platform/windows/video.rs`(엔진), `crates/araview-core/src/subtitle.rs`(자막).
+
+- 동영상은 이미지처럼 폴더 목록에 들어 이전/다음·점프·도크·그리드로 넘겨 본다. 디코드 결과는 포스터(2.4절)라 양쪽·웹툰 보기와 도크는 포스터를 정지 그림으로 보여준다.
+- 단일 보기에 동영상 페이지가 올라오면 재생 세션을 연다. 다른 페이지로 가거나, 보기 모드를 바꾸거나, 목록을 닫으면 세션을 닫는다(소리도 멈춘다). `videoAutoplay`가 켜져 있으면 열자마자 재생한다.
+- 엔진: 세션마다 전용 스레드가 Media Engine을 프레임 서버 모드로 돌린다. 소리 출력과 영상·소리 동기는 Media Engine이 맡고, 새 프레임은 D3D11 BGRA 텍스처로 옮겨 CPU로 읽은 뒤 GPUI 이미지로 포스터 자리에 그린다. 맞춤·줌·팬은 이미지와 같다. 출력 크기는 영상 크기와 지금 그릴 크기(기기 픽셀) 중 작은 쪽이며 한 변 4096px 상한이다. 회전 메타데이터는 엔진 출력이 이미 돌아 있지 않으면 CPU에서 돌린다.
+- 하단 컨트롤(읽기 영역 가로 전체): 재생/일시정지(끝나면 처음부터 다시), 현재 위치/길이(한 시간 이상이면 `시:분:초`), 재생 위치 막대, 음소거, 음량 막대, 재생 속도 메뉴(0.25~4배), 반복 재생, 자막 메뉴, 전체화면. 위치 막대를 끄는 동안은 가까운 키프레임으로 빨리 보여 주고, 놓으면 그 위치로 정확히 간다. 음량 막대 위 휠은 음량을 5%씩 바꾼다. 컨트롤 위 휠은 이전/다음 이동으로 넘기지 않는다. 재생 중 3초 동안 조작이 없으면 컨트롤을 숨기고(7.5절과 같음), 정지 중에는 항상 보인다.
+- 단축키: `Space` 재생/일시정지, `,`/`.` 이전/다음 프레임(정지 후 한 프레임. 앞으로는 Media Engine의 프레임 단위 이동, 뒤로는 한 프레임 길이만큼 정확히 탐색), `Shift+←/→` 5초 뒤로/앞으로, `Shift+↑/↓` 음량 5% 올리기/내리기, `M` 음소거, `[`/`]` 재생 속도 한 단계 느리게/빠르게, `Backspace` 속도 원래대로, `L` 반복 재생, `C` 자막 켜기/끄기, `Alt+[`/`Alt+]` 자막 0.1초 빠르게/늦게(14.1절). 애니메이션과 같은 `Space`/`,`/`.`는 동영상이 재생 세션에 있으면 동영상에 쓴다.
+- 음량(`videoVolume`)과 음소거(`videoMuted`), 반복 재생(`videoLoop`)은 바꾸면 기억해 다음 동영상에도 쓴다. 재생 속도는 동영상마다 1배로 시작한다.
+- 자막: 동영상과 같은 폴더에서 이름이 같거나(`영상.srt`) 이름 뒤에 점과 꼬리표가 붙은(`영상.ko.smi`) SRT, WebVTT, SAMI 파일을 찾는다. 이름이 같은 파일이 먼저이고 나머지는 이름순이다. `videoSubtitles`가 켜져 있으면 첫 파일을 자동으로 켠다. 자막 메뉴에서 끄기, 다른 파일 고르기, 파일 직접 열기, 싱크 조정(0.1초 단위)을 할 수 있다. 인코딩은 BOM(UTF-8/UTF-16)을 먼저 보고, 없으면 UTF-8, 올바른 UTF-8이 아니면 CP949로 읽는다. 서식 태그는 지우고 글자만 화면 아래 가운데에 반투명 검은 바탕으로 보인다(글자 크기는 읽기 영역 높이의 4.5%, 16~48px). SAMI에 언어 클래스가 여럿이면 `KR`/`KO`가 든 클래스를 고른다. 16MiB를 넘는 자막 파일은 읽지 않는다.
+- 소리 트랙이 둘 이상이면 자막 메뉴의 소리 트랙 하위 메뉴에서 고른다(언어·이름 메타데이터가 있으면 함께 보인다).
+- `Ctrl+C`(이미지 복사)는 포스터가 아니라 지금 보이는 프레임을 PNG로 복사한다. 회전/반전과 글자 인식은 동영상에서 실행하지 않는다(헤더 버튼·우클릭 메뉴·팔레트 비활성). 우클릭 메뉴에는 재생/일시정지, 음소거, 반복 재생, 자막 켜기/끄기가 붙는다.
+- 재생 오류(코덱 없음, 손상 파일 등)는 한 번 토스트로 알리고 포스터를 그대로 둔다. 포스터조차 디코드하지 못하면 이미지와 같은 페이지 오류 카드다.
+- 개발 빌드 제어 채널의 `state.video`에 재생 상태(재생 여부, 위치, 길이, 음량, 속도, 반복, 프레임 크기, 자막)를 싣는다.
+
 ## 8. 아카이브
 
 진실: `crates/araview-core/src/archive.rs`, `crates/araview-core/src/archive_index.rs`, `crates/araview-core/src/ops/archive.rs`, `crates/araview-core/src/comic_info.rs`, `app/src/app/pages.rs`.
@@ -344,7 +380,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 ### 9.3 썸네일
 
 - `generate_thumbnail`: 기본 256px, JPEG 캐시 후 재사용한다. 상한(500MB)을 넘기면 오래된 것부터 상한의 90%까지 제거한다. 상한 초과는 새로 쓴 파일 크기를 누적해 판단하므로, 쓸 때마다 폴더 전체를 다시 훑지 않는다(HEIC/PSD sidecar의 `paint/`, 축소본의 `scaled/`, 클립보드 복사용 PNG의 `clipboard/`도 같다. 11.3절).
-- HEIC/HEIF/AVIF/JXL/PSD/TGA/DDS/EXR/QOI/HDR/PNM/RAW는 썸네일용 JPEG sidecar 경로를 쓴다(AVIF와 JXL은 표시만 네이티브이고 썸네일은 각각 libheif, jxl-oxide로 디코드한다).
+- HEIC/HEIF/AVIF/JXL/PSD/TGA/DDS/EXR/QOI/HDR/PNM/RAW와 동영상(포스터 프레임, 2.4절)은 썸네일용 JPEG sidecar 경로를 쓴다(AVIF와 JXL은 표시만 네이티브이고 썸네일은 각각 libheif, jxl-oxide로 디코드한다).
 - 지원하지 않는 입력이나 아카이브 엔트리명은 에러를 내고, UI는 원본으로 폴백한다.
 - 배치 조회와 아카이브 엔트리용 썸네일 API를 별도로 제공한다. 아카이브 썸네일은 추출물과 캐시를 재사용해 풀사이즈 로드를 피한다.
 - 도크와 그리드의 아카이브 엔트리는 청크마다 `generate_archive_thumbnails_batch` 1회로 요청한다. 추출 디렉터리 식별은 배치당 한 번만 계산하고, 워커마다 아카이브를 한 번만 열어 자기 몫의 엔트리를 추출·축소한다. 실패한 엔트리와 배치 자체의 실패는 UI가 원본 로드로 폴백한다.
@@ -459,6 +495,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 - 픽셀 값은 색 변환하지 않고, 렌더 바이트의 ICC 프로파일을 PNG에 옮겨 싣는다(JPEG/PNG/WebP/AVIF/JXL). 예외로 JXL은 표시와 같게, 색 공간이 열거형으로 신호된 이미지와 CMYK 이미지를 sRGB로 변환한 픽셀과 sRGB 프로파일을 싣는다(§18). 디코드 결과와 색 공간이 다른 프로파일(CMYK 등)은 싣지 않는다.
 - 결과 PNG는 원본 식별 해시 기준으로 캐시되며, 상한(500MB)을 넘기면 오래된 것부터 상한의 90%까지 제거한다(9절). `clear_cache`에서는 기타(other) 범주다.
 - 이미지가 없거나 변환·복사 실패 시 에러 안내를 표시한다.
+- 재생 세션이 있는 동영상은 `export_clipboard_png` 대신 지금 화면의 프레임(엔진 출력 크기)을 앱이 PNG로 인코딩해 복사한다(7.6절).
 
 ### 11.4 경로/외부 열기
 
@@ -544,6 +581,11 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 | `shortcuts`             | 단축키 맵                                                               | 아래 기본표                        |
 | `wheel`                 | 휠 맵                                                                   | 아래 기본표                        |
 | `mouse`                 | 마우스 맵                                                               | 아래 기본표                        |
+| `videoAutoplay`         | 동영상을 열면 바로 재생 (7.6절)                                         | `true`                             |
+| `videoVolume`           | 동영상 음량 `0~1` (재생 중 바꾸면 기억, 1.x의 백분율 값은 나눠 읽음)    | `1`                                |
+| `videoMuted`            | 동영상 음소거 (재생 중 바꾸면 기억)                                     | `false`                            |
+| `videoLoop`             | 동영상 반복 재생                                                        | `false`                            |
+| `videoSubtitles`        | 같은 이름의 자막 파일 자동으로 켜기                                     | `true`                             |
 
 앱 밝기(테마)는 설정 객체가 아니라 저장소의 별도 키다(`시스템 | 라이트 | 다크`, 기본 `시스템`, `app/src/settings.rs` `ThemeChoice`). `시스템`은 실행 중에도 OS 밝기 변화를 즉시 따라간다(3.3절).
 
@@ -595,9 +637,21 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 | 처음                   | `Home`            |
 | 마지막                 | `End`             |
 | 썸네일 그리드          | `G`               |
-| 애니메이션 재생/정지   | `Space`           |
-| 이전 애니메이션 프레임 | `,`               |
-| 다음 애니메이션 프레임 | `.`               |
+| 애니메이션·동영상 재생/정지 | `Space`      |
+| 이전 프레임(애니메이션·동영상) | `,`        |
+| 다음 프레임(애니메이션·동영상) | `.`        |
+| 동영상 5초 뒤로        | `Shift+ArrowLeft` |
+| 동영상 5초 앞으로      | `Shift+ArrowRight` |
+| 동영상 음량 올리기     | `Shift+ArrowUp`   |
+| 동영상 음량 내리기     | `Shift+ArrowDown` |
+| 동영상 음소거          | `M`               |
+| 재생 속도 느리게       | `[`               |
+| 재생 속도 빠르게       | `]`               |
+| 재생 속도 원래대로     | `Backspace`       |
+| 동영상 반복 재생       | `L`               |
+| 자막 켜기/끄기         | `C`               |
+| 자막 0.1초 빠르게      | `Alt+[`           |
+| 자막 0.1초 늦게        | `Alt+]`           |
 
 그리드 내부: 화살표(선택 이동), `Home`/`End`, `PageUp`/`PageDown`, `Enter`(점프), `Esc`/`G`(닫기). 그리드가 열려 있는 동안 다른 뷰어 단축키는 동작하지 않는다.
 
@@ -619,7 +673,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 ### 14.4 명령 팔레트 `Ctrl+K`
 
 - 그룹 순서: `file → navigate → view → display → system`.
-- 이미지가 있을 때만, 이동 가능할 때만, 제어 가능한 애니메이션 이미지일 때만, 아카이브 안일 때만(표지 지정) 활성화되는 명령이 있다. `system` 그룹은 항상 활성이다.
+- 이미지가 있을 때만, 이동 가능할 때만, 제어 가능한 애니메이션 이미지나 재생 중인 동영상일 때만, 동영상 재생 세션이 있을 때만(`video*` 명령), 아카이브 안일 때만(표지 지정) 활성화되는 명령이 있다. 동영상에서는 회전/반전과 글자 인식이 비활성이다(7.6절). `system` 그룹은 항상 활성이다.
 - 공백 분리 토큰 AND 매칭이며 라벨 앞부분 일치를 우선한다.
 - 한국어 UI에서도 영문 별칭으로 검색된다.
 - `Esc`, 명령 확정, 팔레트 영역 밖 클릭으로 닫힌다. 닫으면 뷰어에 포커스가 돌아간다. 영역 밖 닫기는 뗌에서 정해지므로 누름만으로는 닫히지 않는다(1절의 배경 드래그 규칙).
@@ -680,7 +734,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 
 필드는 snake_case로 직렬화한다.
 
-- `file_path: string`: 화면이 디코드할 경로. HEIC/HEIF/PSD/TGA/DDS/EXR/QOI는 JPEG sidecar 경로, 표시 해상도 제한이 걸린 큰 래스터는 `scaled/` 사본 경로일 수 있다(9.4절).
+- `file_path: string`: 화면이 디코드할 경로. HEIC/HEIF/PSD/TGA/DDS/EXR/QOI는 JPEG sidecar 경로, 동영상은 포스터 JPEG sidecar 경로(`mime_type`은 `video/*`), 표시 해상도 제한이 걸린 큰 래스터는 `scaled/` 사본 경로일 수 있다(9.4절).
 - `source_path: string`: 사용자가 연 원본 파일 경로. sidecar가 아니며, 파일 작업·EXIF·파일 상세가 이 경로를 쓴다. 아카이브 엔트리는 활성 파생 이미지 캐시에서 추출된 경로다.
 - `mime_type: string`
 - `file_name: string`

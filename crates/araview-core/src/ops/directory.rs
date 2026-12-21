@@ -141,7 +141,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn directory_listing_and_drop_keep_animated_images_but_exclude_video() {
+    fn directory_listing_and_drop_keep_animated_images_and_video() {
         let dir = tempfile::tempdir().expect("임시 디렉터리");
         let image_extensions = ["gif", "apng", "webp", "avif", "jxl"];
         let video_extensions = ["mp4", "mov", "webm", "mkv", "avi"];
@@ -166,18 +166,21 @@ mod tests {
         for ext in image_extensions {
             assert!(listed_extensions.contains(&ext), "{ext}");
         }
+        // 동영상도 폴더 목록에 들어 이미지처럼 넘겨 본다(SPEC §7.6).
         for ext in video_extensions {
-            assert!(!listed_extensions.contains(&ext), "{ext}");
+            assert!(listed_extensions.contains(&ext), "{ext}");
         }
 
         let dropped = resolve_dropped_path_impl(dir.path().to_str().expect("UTF-8 디렉터리 경로"))
             .expect("애니메이션 이미지가 있는 폴더 드롭");
-        assert!(image_extensions.contains(
-            &Path::new(&dropped)
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .expect("드롭된 파일 확장자")
-        ));
+        let dropped_ext = Path::new(&dropped)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .expect("드롭된 파일 확장자");
+        assert!(
+            image_extensions.contains(&dropped_ext) || video_extensions.contains(&dropped_ext),
+            "{dropped_ext}"
+        );
     }
 
     #[test]

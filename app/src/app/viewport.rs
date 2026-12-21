@@ -245,7 +245,7 @@ fn format_frame_counter(current: u64, total: u64) -> String {
 }
 
 /// 읽기 값의 숫자 폭을 고정한다(DESIGN "Readout").
-fn tabular_figures() -> FontFeatures {
+pub(super) fn tabular_figures() -> FontFeatures {
     static FIGURES: std::sync::LazyLock<FontFeatures> =
         std::sync::LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
     FIGURES.clone()
@@ -270,6 +270,8 @@ struct PaintItem {
     picture: Arc<Picture>,
     rect: Bounds<Pixels>,
     frame: usize,
+    /// 재생 중인 동영상의 현재 프레임. 있으면 그림 타일 대신 이것을 그린다.
+    video: Option<Arc<RenderImage>>,
 }
 
 /// 픽셀 보존 표시용으로 보이는 영역만 최근접 확대해 둔 래스터.
@@ -1700,6 +1702,7 @@ impl AraView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         self.sync_anim_timeline(window, cx);
+        self.sync_video(window, cx);
         // 그림 사각형을 기기 픽셀에 맞추는 데 쓴다(§18).
         self.device_scale = window.scale_factor();
         let idle = self.overlay_active.elapsed();
@@ -1733,7 +1736,18 @@ impl AraView {
         match mode {
             ViewMode::Single => {
                 if let (Some(picture), Some(dest)) = (self.picture.clone(), self.single_dest()) {
-                    if self.wants_pixelated(cx) {
+                    let video = self
+                        .shown
+                        .first()
+                        .and_then(|index| self.video_frame_for(*index));
+                    if self.video_active() {
+                        // 엔진이 그릴 크기(기기 픽셀)만큼만 읽어 오게 알린다.
+                        self.hint_video_size(
+                            f32::from(dest.size.width) * scale_factor,
+                            f32::from(dest.size.height) * scale_factor,
+                        );
+                    }
+                    if self.wants_pixelated(cx) && video.is_none() {
                         pixel = self.pixel_view(dest, scale_factor, window, cx);
                     }
                     if pixel.is_none() {
@@ -1743,6 +1757,7 @@ impl AraView {
                         picture,
                         rect: dest,
                         frame: self.anim.frame(),
+                        video,
                     });
                 }
             }
@@ -1755,6 +1770,7 @@ impl AraView {
                             picture,
                             rect,
                             frame: 0,
+                            video: None,
                         }),
                 );
             }
@@ -1769,6 +1785,7 @@ impl AraView {
                             picture: page.picture().clone(),
                             rect: bounds,
                             frame: 0,
+                            video: None,
                         }),
                         None => placeholders.push(bounds),
                     }
@@ -1817,6 +1834,19 @@ impl AraView {
                         paint_checker(window, bounds.intersect(&dest), base, alt);
                     }
                     if pixel.is_some() {
+                        continue;
+                    }
+                    if let Some(frame) = &item.video {
+                        if let Err(error) = window.paint_image(
+                            bounds,
+                            dest,
+                            Corners::default(),
+                            frame.clone(),
+                            0,
+                            false,
+                        ) {
+                            log::warn!("[paint] video frame failed: {error}");
+                        }
                         continue;
                     }
                     let device_scale =
@@ -1900,6 +1930,14 @@ impl AraView {
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_else(|| path.to_string())
             });
+        let video_controls_visible =
+            self.video_active() && overlay_visible(self.video_playing(), idle);
+        let video_controls = if video_controls_visible {
+            self.render_video_overlay(window, cx)
+        } else {
+            None
+        };
+        let video_subtitle = self.render_video_subtitle(video_controls_visible, self.container().h);
         let progress = (mode == ViewMode::Webtoon
             && (webtoon_show_progress || webtoon_thumbnail_jump))
             .then(|| {
@@ -2046,7 +2084,9 @@ impl AraView {
                     .child(self.nav_arrow(false, cx))
             })
             .when(
-                self.has_animation(cx) && overlay_visible(self.anim.is_playing(), idle),
+                self.has_animation(cx)
+                    && !self.video_active()
+                    && overlay_visible(self.anim.is_playing(), idle),
                 |area| {
                     area.child(
                         div()
@@ -2058,6 +2098,17 @@ impl AraView {
                     )
                 },
             )
+            .children(video_subtitle)
+            .when_some(video_controls, |area, controls| {
+                area.child(
+                    div()
+                        .absolute()
+                        .bottom_3()
+                        .left_3()
+                        .right_3()
+                        .child(controls),
+                )
+            })
     }
 }
 

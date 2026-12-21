@@ -105,7 +105,8 @@ fn decode_by_mime(path: &Path, svg_max_side: u32) -> Result<DisplayImage, AppErr
         Some(mime)
             if mime == crate::psd_sidecar::PSD_MIME
                 || mime == crate::raw::RAW_MIME
-                || crate::transcode::is_raster_mime(mime) =>
+                || crate::transcode::is_raster_mime(mime)
+                || crate::video::is_video_mime(mime) =>
         {
             let decoder = crate::transcode::decoder_for(path)
                 .ok_or_else(|| AppError::unsupported("Unsupported image format"))?;

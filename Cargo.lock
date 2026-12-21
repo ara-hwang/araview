@@ -356,6 +356,7 @@ dependencies = [
  "base64 0.23.1",
  "embed-resource",
  "env_logger",
+ "futures",
  "gpui-devtools",
  "gpui-kit",
  "gpui_renderer_d3d11",
@@ -373,6 +374,7 @@ dependencies = [
  "tempfile",
  "ureq",
  "windows 0.101.0",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -380,6 +382,7 @@ name = "araview-core"
 version = "1.2.2"
 dependencies = [
  "criterion",
+ "encoding_rs",
  "image",
  "jpeg-decoder",
  "jpeg-encoder",
