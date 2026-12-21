@@ -118,3 +118,23 @@ fn modal_owns_keys_before_open_grid_in_real_root(cx: &mut TestAppContext) {
     });
     cx.update(|window, cx| window.close_all_dialogs(cx));
 }
+
+#[gpui::test]
+fn dock_hidden_shortcut_toggles_the_setting(cx: &mut TestAppContext) {
+    let (mut cx, view) = viewer(cx);
+    let press_d = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |view, cx| {
+                let event = gpui::KeyDownEvent {
+                    keystroke: gpui::Keystroke::parse("d").unwrap(),
+                    is_held: false,
+                    prefer_character_input: false,
+                };
+                view.on_key(&event, window, cx);
+            })
+        });
+        cx.update(|_, cx| SettingsStore::global(cx).settings.dock_hidden)
+    };
+    assert!(press_d(&mut cx), "D hides the dock and status bar");
+    assert!(!press_d(&mut cx), "D shows them again");
+}

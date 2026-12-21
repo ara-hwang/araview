@@ -966,6 +966,18 @@ impl SettingsPanel {
                 ),
                 cx,
             ))
+            .child(setting_row(
+                self.with_shortcut(t("settings.present.hideDock"), "toggleDockHidden", cx),
+                None,
+                self.toggle(
+                    "hide-dock",
+                    s.dock_hidden,
+                    |settings, value| settings.dock_hidden = value,
+                    Effect::Redraw,
+                    cx,
+                ),
+                cx,
+            ))
     }
 
     fn list_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {

@@ -106,6 +106,7 @@ const PALETTE_GROUPS: &[(&str, &[&str])] = &[
         &[
             "toggleExif",
             TOGGLE_DOCK,
+            "toggleDockHidden",
             "cycleBackground",
             "toggleFullscreen",
             "toggleAlwaysOnTop",
@@ -218,6 +219,7 @@ impl AraView {
             "ocrHighlight" => self.toggle_text_highlight(window, cx),
             "togglePalette" => self.open_palette(window, cx),
             "toggleGrid" => self.toggle_grid(window, cx),
+            "toggleDockHidden" => self.toggle_dock_hidden(window, cx),
             "toggleGifPlayback" if self.video_active() => self.toggle_video_playback(cx),
             "gifPrevFrame" if self.video_active() => self.step_video_frame(false, cx),
             "gifNextFrame" if self.video_active() => self.step_video_frame(true, cx),
@@ -260,9 +262,8 @@ impl AraView {
     fn command_available(&self, id: &str, cx: &App) -> bool {
         let has_image = self.picture.is_some();
         match id {
-            "openFile" | "togglePalette" | "toggleFullscreen" | OPEN_SETTINGS | CHECK_UPDATES => {
-                true
-            }
+            "openFile" | "togglePalette" | "toggleFullscreen" | "toggleDockHidden"
+            | OPEN_SETTINGS | CHECK_UPDATES => true,
             "toggleAlwaysOnTop" => platform::ALWAYS_ON_TOP_SUPPORTED,
             "ocr" | "ocrHighlight" => {
                 has_image && self.current_page_is_full() && platform::OCR_SUPPORTED
@@ -290,6 +291,7 @@ impl AraView {
         let dual = view.read(cx).view_mode(cx).is_dual();
         let video = view.read(cx).showing_video();
         let playing_video = view.read(cx).video_active();
+        let dock_hidden = SettingsStore::global(cx).settings.dock_hidden;
         let item = |id: &'static str, window: &mut Window| {
             PopupMenuItem::new(t(command_label_key(id)))
                 .disabled((dual && single_view_only(id)) || (video && not_for_video(id)))
@@ -342,6 +344,7 @@ impl AraView {
             })
             .item(item("toggleExif", window))
             .item(item("toggleGrid", window))
+            .item(item("toggleDockHidden", window).checked(dock_hidden))
             .item(item("toggleFullscreen", window))
             .separator()
             .item(item("copyImage", window))
