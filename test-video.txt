@@ -1,0 +1,35 @@
+PASS open sample.mp4 - {"playing":true,"ready":true,"ended":false,"position":0.808,"duration":30,"volume":1,"muted":false,"rate":1,"loop":false,"hasAudio":true,"audioTracks":2,"frame":{"width":320,"height":180},"subtitle":"D:\\a\\araview\\araview\\samples\\sample.srt","subtitleTracks":2,"embeddedSubtitleTracks":0,"subtitleOffsetMs":0,"engineFrames":{"delivered":21,"dropped":0,"frameRate":24,"intervalAvgMs":41.104,"intervalMaxMs":57.228,"copyAvgMs":0.290,"copyMaxMs":0.448,"latencyAvgMs":12.476,"latencyMaxMs":15.758},"error":null}
+PASS duration 30s - duration=30
+PASS poster size 320x180 - imageSize=320x180
+PASS playback frame 16:9 - frame=320x180
+PASS audio tracks 2 - hasAudio=true audioTracks=2
+PASS subtitle files 2 (srt, ko.smi) - subtitleTracks=2
+PASS subtitle auto picks sample.srt - subtitle=sample.srt
+PASS subtitle toggle - before=D:\a\araview\araview\samples\sample.srt toggled=null after=D:\a\araview\araview\samples\sample.srt
+PASS subtitle sync 0.1s - offset 0 -> 100 -> 0 ms
+PASS play advances - position 0 -> 1.675
+PASS pause holds - position 1.734 -> 1.734
+SKIP subtitle text - 화면 아래 가운데에 "SRT 자막 1번" 글자가 깨지지 않고 보이나요? (--look로 확인)
+FAIL next frame - position 1.734 -> 1.75
+PASS previous frame - position 1.75 -> 1.708 (expected 1.734)
+PASS seek forward 5s - position 1.708 -> 6.708
+PASS seek back 5s - position 6.708 -> 1.708
+PASS speed up and reset - rate 1.25 -> 1
+PASS volume 5% step - volume 1 -> 0.950 -> 1
+PASS mute toggle - muted false -> true -> false
+PASS loop toggle - loop false -> true -> false
+SKIP audio track switch - Space로 재생한 채 자막 메뉴 > 소리 트랙에서 880 Hz(eng)를 고르면 소리가 높아지고, 440 Hz(kor)로 돌아오면 낮아지나요? (--look로 확인)
+PASS open sample-portrait.mp4 - {"playing":true,"ready":true,"ended":false,"position":0.851,"duration":5,"volume":1,"muted":false,"rate":1,"loop":false,"hasAudio":false,"audioTracks":0,"frame":{"width":180,"height":320},"subtitle":null,"subtitleTracks":0,"embeddedSubtitleTracks":0,"subtitleOffsetMs":0,"engineFrames":{"delivered":22,"dropped":0,"frameRate":24,"intervalAvgMs":41.064,"intervalMaxMs":63.191,"copyAvgMs":0.357,"copyMaxMs":1.503,"latencyAvgMs":11.089,"latencyMaxMs":15.773},"error":null}
+PASS portrait poster 180x320 - imageSize=180x320
+PASS portrait playback frame is tall - frame=180x320
+SKIP portrait upright - 세로 영상의 노란 TOP 띠가 위에 있고 글자가 바로 서 있나요? (--look로 확인)
+PASS resume position - saved=15 reopened=15.886
+PASS resume record cleared - reopened at 0.915
+PASS open sample-subs.mkv - {"playing":true,"ready":true,"ended":false,"position":0.793,"duration":6.037,"volume":1,"muted":false,"rate":1,"loop":false,"hasAudio":true,"audioTracks":1,"frame":{"width":320,"height":180},"subtitle":"embedded:4","subtitleTracks":2,"embeddedSubtitleTracks":2,"subtitleOffsetMs":0,"engineFrames":{"delivered":20,"dropped":0,"frameRate":12.000,"intervalAvgMs":41.412,"intervalMaxMs":57.296,"copyAvgMs":0.332,"copyMaxMs":0.599,"latencyAvgMs":11.788,"latencyMaxMs":15.785},"error":null}
+PASS embedded subtitle tracks 2 - embedded=2 total=2
+PASS embedded subtitle auto - subtitle=embedded:4
+PASS embedded subtitle toggle - before=embedded:4 toggled=null after=embedded:4
+SKIP embedded subtitle text - 화면 아래 가운데에 "내장 자막 1번"(한국어 화면) 또는 "Embedded cue 1"(영어 화면)이 보이나요? (--look로 확인)
+
+FAIL 1개: next frame
+회전 방향, 자막 글자, 소리 트랙 전환은 --look을 주면 그 화면에서 물어봅니다.

@@ -1,0 +1,658 @@
+[
+  {
+    "name": "01-image",
+    "note": "이미지 보기(sample.jpg), 아래 독",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 157.12,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.jpg",
+      "index": 21,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "02-dock-video-badge",
+    "note": "독에 동영상 썸네일과 ▶ 배지(sample.mp4 근처)",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 239.75,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.mrw",
+      "index": 25,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "03-info-panel",
+    "note": "정보 패널(exif-sample.jpg)",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 157.03,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "exif-sample.jpg",
+      "index": 1,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": true,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "04-context-menu",
+    "note": "이미지 우클릭 메뉴",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 168.69,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "exif-sample.jpg",
+      "index": 1,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "05-dock-hidden",
+    "note": "D 키로 독 완전 숨김",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 165.39,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "exif-sample.jpg",
+      "index": 1,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "06-dock-shown-again",
+    "note": "D 키를 한 번 더 눌러 독 다시 표시",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 157.99,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "exif-sample.jpg",
+      "index": 1,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "07-grid",
+    "note": "그리드(동영상 ▶ 배지 포함)",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 184.45,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "exif-sample.jpg",
+      "index": 1,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": true,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "08-video-playing",
+    "note": "동영상 재생 중(sample.mp4)과 재생 패널",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 231.54,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.mp4",
+      "index": 24,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": {
+        "playing": true,
+        "ready": true,
+        "ended": false,
+        "position": 4.9356547,
+        "duration": 30.0,
+        "volume": 1.0,
+        "muted": false,
+        "rate": 1.0,
+        "loop": false,
+        "hasAudio": true,
+        "audioTracks": 2,
+        "frame": {
+          "width": 320,
+          "height": 180
+        },
+        "subtitle": "D:\\a\\araview\\araview\\samples\\sample.srt",
+        "subtitleTracks": 2,
+        "embeddedSubtitleTracks": 0,
+        "subtitleOffsetMs": 0,
+        "engineFrames": {
+          "delivered": 120,
+          "dropped": 0,
+          "frameRate": 24.0,
+          "intervalAvgMs": 41.60409831932773,
+          "intervalMaxMs": 58.9611,
+          "copyAvgMs": 0.28269416666666664,
+          "copyMaxMs": 0.9266,
+          "latencyAvgMs": 11.294280833333328,
+          "latencyMaxMs": 16.2027
+        },
+        "error": null
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "09-video-subtitle",
+    "note": "멈춘 동영상과 SRT 자막(약 6초 지점)",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 229.61,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.mp4",
+      "index": 24,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": {
+        "playing": false,
+        "ready": true,
+        "ended": false,
+        "position": 6.0,
+        "duration": 30.0,
+        "volume": 1.0,
+        "muted": false,
+        "rate": 1.0,
+        "loop": false,
+        "hasAudio": true,
+        "audioTracks": 2,
+        "frame": {
+          "width": 320,
+          "height": 180
+        },
+        "subtitle": "D:\\a\\araview\\araview\\samples\\sample.srt",
+        "subtitleTracks": 2,
+        "embeddedSubtitleTracks": 0,
+        "subtitleOffsetMs": 0,
+        "engineFrames": {
+          "delivered": 197,
+          "dropped": 0,
+          "frameRate": 24.0,
+          "intervalAvgMs": 47.50614540816331,
+          "intervalMaxMs": 303.62289999999996,
+          "copyAvgMs": 0.29354263959390875,
+          "copyMaxMs": 1.1081999999999999,
+          "latencyAvgMs": 10.615210659898477,
+          "latencyMaxMs": 28.908099999999997
+        },
+        "error": null
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "10-video-info-panel",
+    "note": "동영상 정보 패널",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 230.64,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.mp4",
+      "index": 24,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": true,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": {
+        "playing": false,
+        "ready": true,
+        "ended": false,
+        "position": 6.0,
+        "duration": 30.0,
+        "volume": 1.0,
+        "muted": false,
+        "rate": 1.0,
+        "loop": false,
+        "hasAudio": true,
+        "audioTracks": 2,
+        "frame": {
+          "width": 320,
+          "height": 180
+        },
+        "subtitle": "D:\\a\\araview\\araview\\samples\\sample.srt",
+        "subtitleTracks": 2,
+        "embeddedSubtitleTracks": 0,
+        "subtitleOffsetMs": 0,
+        "engineFrames": {
+          "delivered": 197,
+          "dropped": 0,
+          "frameRate": 24.0,
+          "intervalAvgMs": 47.50614540816331,
+          "intervalMaxMs": 303.62289999999996,
+          "copyAvgMs": 0.29354263959390875,
+          "copyMaxMs": 1.1081999999999999,
+          "latencyAvgMs": 10.615210659898477,
+          "latencyMaxMs": 28.908099999999997
+        },
+        "error": null
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "11-video-context-menu",
+    "note": "동영상 우클릭 메뉴",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 232.99,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.mp4",
+      "index": 24,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": {
+        "playing": false,
+        "ready": true,
+        "ended": false,
+        "position": 6.0,
+        "duration": 30.0,
+        "volume": 1.0,
+        "muted": false,
+        "rate": 1.0,
+        "loop": false,
+        "hasAudio": true,
+        "audioTracks": 2,
+        "frame": {
+          "width": 320,
+          "height": 180
+        },
+        "subtitle": "D:\\a\\araview\\araview\\samples\\sample.srt",
+        "subtitleTracks": 2,
+        "embeddedSubtitleTracks": 0,
+        "subtitleOffsetMs": 0,
+        "engineFrames": {
+          "delivered": 197,
+          "dropped": 0,
+          "frameRate": 24.0,
+          "intervalAvgMs": 47.50614540816331,
+          "intervalMaxMs": 303.62289999999996,
+          "copyAvgMs": 0.29354263959390875,
+          "copyMaxMs": 1.1081999999999999,
+          "latencyAvgMs": 10.615210659898477,
+          "latencyMaxMs": 28.908099999999997
+        },
+        "error": null
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "12-video-two-page",
+    "note": "양쪽 보기에서 동영상 재생 안내",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 136.01,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.mp4",
+      "index": 24,
+      "count": 48,
+      "viewMode": "ltr",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "13-video-webtoon",
+    "note": "웹툰 보기에서 동영상 재생 안내",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 197.61,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.pbm",
+      "index": 27,
+      "count": 48,
+      "viewMode": "webtoon",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": null
+    },
+    "error": null
+  },
+  {
+    "name": "14-mkv-embedded-subtitle",
+    "note": "MKV 내장 자막(sample-subs.mkv, 약 1초 지점)",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 230.44,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample-subs.mkv",
+      "index": 47,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": {
+        "playing": false,
+        "ready": true,
+        "ended": false,
+        "position": 1.021,
+        "duration": 6.037,
+        "volume": 1.0,
+        "muted": false,
+        "rate": 1.0,
+        "loop": false,
+        "hasAudio": true,
+        "audioTracks": 1,
+        "frame": {
+          "width": 320,
+          "height": 180
+        },
+        "subtitle": "embedded:4",
+        "subtitleTracks": 2,
+        "embeddedSubtitleTracks": 2,
+        "subtitleOffsetMs": 0,
+        "engineFrames": {
+          "delivered": 49,
+          "dropped": 0,
+          "frameRate": 12.0000048,
+          "intervalAvgMs": 56.38838958333333,
+          "intervalMaxMs": 287.3258,
+          "copyAvgMs": 0.3207734693877551,
+          "copyMaxMs": 1.1171,
+          "latencyAvgMs": 6.754181632653064,
+          "latencyMaxMs": 17.2693
+        },
+        "error": null
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "15-video-portrait",
+    "note": "세로 동영상 회전(sample-portrait.mp4)",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 231.6,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample-portrait.mp4",
+      "index": 46,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": {
+        "playing": false,
+        "ready": true,
+        "ended": false,
+        "position": 1.102776,
+        "duration": 5.0,
+        "volume": 1.0,
+        "muted": false,
+        "rate": 1.0,
+        "loop": false,
+        "hasAudio": false,
+        "audioTracks": 0,
+        "frame": {
+          "width": 180,
+          "height": 320
+        },
+        "subtitle": null,
+        "subtitleTracks": 0,
+        "embeddedSubtitleTracks": 0,
+        "subtitleOffsetMs": 0,
+        "engineFrames": {
+          "delivered": 28,
+          "dropped": 0,
+          "frameRate": 24.0,
+          "intervalAvgMs": 40.818814814814814,
+          "intervalMaxMs": 57.17959999999999,
+          "copyAvgMs": 0.2961642857142857,
+          "copyMaxMs": 0.4153,
+          "latencyAvgMs": 11.591267857142858,
+          "latencyMaxMs": 15.8009
+        },
+        "error": null
+      }
+    },
+    "error": null
+  },
+  {
+    "name": "16-video-playing-again",
+    "note": "다시 재생(sample.mp4, 이어보기)",
+    "ok": true,
+    "shot": {
+      "Width": 1296,
+      "Height": 808,
+      "Mean": 230.26,
+      "Method": "render",
+      "Blank": false
+    },
+    "state": {
+      "kind": "image",
+      "name": "sample.mp4",
+      "index": 24,
+      "count": 48,
+      "viewMode": "single",
+      "zoom": 1.0,
+      "infoOpen": false,
+      "gridOpen": false,
+      "dialogOpen": false,
+      "error": null,
+      "errorKind": null,
+      "video": {
+        "playing": true,
+        "ready": true,
+        "ended": false,
+        "position": 5.3405151,
+        "duration": 30.0,
+        "volume": 1.0,
+        "muted": false,
+        "rate": 1.0,
+        "loop": false,
+        "hasAudio": true,
+        "audioTracks": 2,
+        "frame": {
+          "width": 320,
+          "height": 180
+        },
+        "subtitle": "D:\\a\\araview\\araview\\samples\\sample.srt",
+        "subtitleTracks": 2,
+        "embeddedSubtitleTracks": 0,
+        "subtitleOffsetMs": 0,
+        "engineFrames": {
+          "delivered": 130,
+          "dropped": 0,
+          "frameRate": 24.0,
+          "intervalAvgMs": 41.47054263565892,
+          "intervalMaxMs": 62.7322,
+          "copyAvgMs": 0.2688569230769231,
+          "copyMaxMs": 0.9959000000000001,
+          "latencyAvgMs": 11.302529230769236,
+          "latencyMaxMs": 16.122500000000002
+        },
+        "error": null
+      }
+    },
+    "error": null
+  }
+]
