@@ -389,6 +389,10 @@
       "seek": "Playback position",
       "unsupported": "This video can't be played. Windows may not have the codec (video extension) for this format installed.",
       "failed": "The video couldn't be played."
+    },
+    "videoPoster": {
+      "hint": "\"{{name}}\" is a video. It plays in single view.",
+      "play": "Play in single view"
     }
   },
   "exif": {

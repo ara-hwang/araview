@@ -211,6 +211,7 @@ impl AraView {
             self.availability.get(index),
             Some(FileAvailability::CloudOnly)
         );
+        let video = super::dock::is_video_item(item);
         let current = self.shown.contains(&index) || index == self.index;
         let selected = self
             .grid
@@ -276,7 +277,8 @@ impl AraView {
                                 .right_1()
                                 .child(Icon::new(Ph::Cloud).small().text_color(muted)),
                         )
-                    }),
+                    })
+                    .when(video, |cell| cell.child(super::dock::video_badge(cx))),
             )
             .child(
                 div()

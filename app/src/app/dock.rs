@@ -40,6 +40,28 @@ fn file_label(item: &str) -> String {
     item.rsplit(['/', '\\']).next().unwrap_or(item).to_owned()
 }
 
+/// 목록 항목이 동영상인지(확장자 기준). 아카이브 항목은 동영상이 들어오지 않는다.
+pub(super) fn is_video_item(item: &str) -> bool {
+    araview_core::video::is_video_file(Path::new(item))
+}
+
+/// 썸네일 왼쪽 아래의 동영상 표시. 도크와 그리드가 같은 모양을 쓴다(DESIGN.md
+/// "Thumbnail strip"). 어떤 썸네일 위에서도 보이도록 팝오버 바탕을 깐다.
+pub(super) fn video_badge(cx: &App) -> Div {
+    div()
+        .absolute()
+        .bottom_0p5()
+        .left_0p5()
+        .p_0p5()
+        .rounded_sm()
+        .bg(cx.theme().popover.opacity(0.85))
+        .child(
+            Icon::new(Ph::Play)
+                .xsmall()
+                .text_color(cx.theme().foreground),
+        )
+}
+
 impl AraView {
     /// 썸네일을 요청한다. 이미 받았거나 요청 중인 항목은 건너뛰고, 8개 청크로
     /// 나눠 보내 끝난 청크부터 그린다. 클라우드 전용(온디맨드) 항목은 자동
@@ -370,6 +392,7 @@ impl AraView {
             self.availability.get(index),
             Some(FileAvailability::CloudOnly)
         );
+        let video = is_video_item(item);
         let current = self.shown.contains(&index) || index == self.index;
         let tooltip_key = if failed {
             "viewer.nav.thumbError"
@@ -440,7 +463,8 @@ impl AraView {
                                 .right_0p5()
                                 .child(Icon::new(Ph::Cloud).xsmall().text_color(muted)),
                         )
-                    }),
+                    })
+                    .when(video, |cell| cell.child(video_badge(cx))),
             )
             .when(show_index, |cell| {
                 cell.child(
