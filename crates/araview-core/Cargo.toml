@@ -28,13 +28,18 @@ notify = "9"
 rayon = "1"
 quick-xml = { version = "0.42", features = ["serialize"] }
 jxl-oxide = { version = "0.12", features = ["moxcms"] }
+# 자막 파일(SRT/VTT/SMI)의 BOM·CP949 판별. 이미 다른 의존성으로 lock에 있다.
+encoding_rs = "0.8"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    "Win32_Media_MediaFoundation",
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
     "Win32_UI_Shell",
 ] }
 
