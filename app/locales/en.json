@@ -392,8 +392,8 @@
     }
   },
   "exif": {
-    "title": "EXIF Information",
-    "desc": "Image metadata and camera settings",
+    "title": "Info",
+    "desc": "File details and metadata",
     "empty": "No EXIF data available for this image.",
     "loadFail": "Failed to load EXIF.",
     "other": "Other",
@@ -421,7 +421,12 @@
     "iccPresent": "{{name}} ({{size}})",
     "iccPresentNoName": "Embedded ({{size}})",
     "iccAbsent": "None",
-    "iccUnchecked": "Not checked"
+    "iccUnchecked": "Not checked",
+    "videoTitle": "Video",
+    "videoUnavailable": "Could not read video details.",
+    "duration": "Duration",
+    "frameRate": "Frame rate",
+    "rotation": "Rotation"
   },
   "comic": {
     "section": "Comic",
@@ -494,7 +499,7 @@
     "rotateCcw": "Rotate Counterclockwise",
     "flipH": "Flip Horizontal",
     "flipV": "Flip Vertical",
-    "toggleExif": "Toggle EXIF Panel",
+    "toggleExif": "Toggle Info Panel",
     "toggleGrid": "Toggle Thumbnail Grid",
     "toggleDock": "Toggle File List Dock",
     "toggleDockHidden": "Hide Dock and Status Bar Completely",
