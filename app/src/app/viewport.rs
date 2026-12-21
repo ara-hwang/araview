@@ -1955,6 +1955,17 @@ impl AraView {
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_else(|| path.to_string())
             });
+        // 양쪽·웹툰 보기에서 동영상은 포스터만 멈춰 보인다. 단일 보기에서 재생한다고
+        // 알리고 바로 바꿀 수 있게 한다(SPEC §7.6).
+        let video_poster = (mode != ViewMode::Single && self.showing_video())
+            .then(|| self.list.get(self.index))
+            .flatten()
+            .map(|path| {
+                std::path::Path::new(&**path)
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.to_string())
+            });
         let video_controls_visible =
             self.video_active() && overlay_visible(self.video_playing(), idle);
         let video_controls = if video_controls_visible {
@@ -2070,6 +2081,40 @@ impl AraView {
                                         .tooltip(t("viewer.archivePreview.openTitle"))
                                         .on_click(cx.listener(|this, _, window, cx| {
                                             this.open_previewed_archive(window, cx)
+                                        })),
+                                ),
+                        ),
+                )
+            })
+            .when_some(video_poster, |area, name| {
+                area.child(
+                    div()
+                        .absolute()
+                        .top_3()
+                        .left_0()
+                        .right_0()
+                        .flex()
+                        .justify_center()
+                        .child(
+                            h_flex()
+                                .gap_3()
+                                .px_3()
+                                .py_2()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(cx.theme().border)
+                                .bg(cx.theme().popover)
+                                .text_sm()
+                                .debug_selector(|| "video-poster-hint".to_owned())
+                                .child(t_with("viewer.videoPoster.hint", &[("name", &name)]))
+                                .child(
+                                    Button::new("play-in-single")
+                                        .primary()
+                                        .small()
+                                        .icon(Ph::Play)
+                                        .label(t("viewer.videoPoster.play"))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.set_view_mode(ViewMode::Single, window, cx)
                                         })),
                                 ),
                         ),

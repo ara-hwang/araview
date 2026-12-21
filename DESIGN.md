@@ -143,7 +143,7 @@ Toolbar buttons with a quiet, tactile press (1px downward shift on active, excep
 ### Navigation
 
 - **Toolbar:** grouped button clusters with 6-8px gaps and vertical rule separators; the layout responds to window width by collapsing labels first, then lower-priority groups, so it never collides with the caption buttons.
-- **Thumbnail strip:** edge-docked (top/bottom/left/right, movable), collapsible as a whole; a gpui-kit `VirtualList` sharing a `SmoothScroll` handle. The strip keeps every image in the folder and loads thumbnails progressively. There is no prev/next button, slider, or `⋯` menu; index jumps use keyboard, grid, or strip selection.
+- **Thumbnail strip:** edge-docked (top/bottom/left/right, movable), collapsible as a whole; a gpui-kit `VirtualList` sharing a `SmoothScroll` handle. The strip keeps every image in the folder and loads thumbnails progressively. There is no prev/next button, slider, or `⋯` menu; index jumps use keyboard, grid, or strip selection. Video items carry a small play badge in the bottom-left corner (popover plate at 85%, foreground icon) in both the strip and the grid; cloud-only items keep the muted cloud in the top-right.
 - **Settings dialog:** tabbed (general, view, list, performance, shortcuts, extensions), field-group rhythm, 16px panel padding.
 
 ### Overlays
