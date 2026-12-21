@@ -73,7 +73,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 
 - PSB는 제외 유지.
   - PSB: 실제 PSB는 `8BPS` + version 2인데 디코더가 없어 진입 차단한다(`psd` 크레이트는 PSD만 지원).
-- 동영상은 재생만 지원하고(2.4절, 7.6절) 파일 연결(`SUPPORTED_EXTENSIONS` 기준, §20)과 탐색기 썸네일 등록에는 넣지 않는다. 동영상 썸네일은 Windows가 이미 만든다.
+- 동영상은 파일 연결(§20)에는 넣지만 탐색기 썸네일 등록에는 넣지 않는다. 동영상 썸네일은 Windows가 이미 만든다.
 - RAW는 두 단계로 표시한다.
   1. `raw.rs`가 TIFF 구조(IFD0, 다음 IFD, SubIFD)를 돌며 SOF0~2 JPEG를 모아 픽셀 수가 가장 큰 것을 쓴다. 무손실 JPEG(SOF3)인 센서 데이터는 거부한다. TIFF 기반이 아닌 CR3(ISO-BMFF)와 RAF는 IFD 순회에 걸리지 않아 파일 앞 256MiB를 훑어 JPEG를 찾고, 이때 Orientation은 적용하지 않는다. CR3는 THMB·PRVW가 일반 JPEG인 기종(EOS M50/R100 등 Digic 8 세대)이 이 단계에서 열린다.
   2. 1단계에서 미리보기를 못 찾으면 rawler(dnglab의 순수 Rust RAW 라이브러리, LGPL-2.1)로 폴백한다: 카메라 제작 미리보기 → 썸네일 → 센서 데이터 현상(sRGB) 순서로 내려준다. R8 등 Digic X 세대의 HEVC 코딩 미리보기와 IIQ·3FR·DCR·KDC는 이 폴백에서 열리고, RAF 등의 방향도 폴백에서는 rawler가 주는 값을 따른다. 폴백은 파일당 1회 sidecar를 만들어 재사용한다. MRW는 rawler 카메라 DB에 없는 기종(공개 샘플 Dynax 5D 확인)은 `unsupported`다.
@@ -306,6 +306,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 - 하단 컨트롤(읽기 영역 가로 전체): 재생/일시정지(끝나면 처음부터 다시), 현재 위치/길이(한 시간 이상이면 `시:분:초`), 재생 위치 막대, 음소거, 음량 막대, 재생 속도 메뉴(0.25~4배), 반복 재생, 자막 메뉴, 전체화면. 위치 막대를 끄는 동안은 가까운 키프레임으로 빨리 보여 주고, 놓으면 그 위치로 정확히 간다. 음량 막대 위 휠은 음량을 5%씩 바꾼다. 컨트롤 위 휠은 이전/다음 이동으로 넘기지 않는다. 재생 중 3초 동안 조작이 없으면 컨트롤을 숨기고(7.5절과 같음), 정지 중에는 항상 보인다.
 - 단축키: `Space` 재생/일시정지, `,`/`.` 이전/다음 프레임(정지 후 한 프레임. 앞으로는 Media Engine의 프레임 단위 이동, 뒤로는 한 프레임 길이만큼 정확히 탐색), `Shift+←/→` 5초 뒤로/앞으로, `Shift+↑/↓` 음량 5% 올리기/내리기, `M` 음소거, `[`/`]` 재생 속도 한 단계 느리게/빠르게, `Backspace` 속도 원래대로, `L` 반복 재생, `C` 자막 켜기/끄기, `Alt+[`/`Alt+]` 자막 0.1초 빠르게/늦게(14.1절). 애니메이션과 같은 `Space`/`,`/`.`는 동영상이 재생 세션에 있으면 동영상에 쓴다.
 - 음량(`videoVolume`)과 음소거(`videoMuted`), 반복 재생(`videoLoop`)은 바꾸면 기억해 다음 동영상에도 쓴다. 재생 속도는 동영상마다 1배로 시작한다.
+- 이어보기(`videoResume`): 세션을 닫을 때(다른 페이지로 가기, 보기 모드 바꾸기, 목록 닫기, 창 닫기, 업데이트 설치로 종료) 재생 위치를 `videoProgress`(12절)에 경로별로 남긴다. 처음 10초 안이거나, 길이의 95%를 넘었거나, 끝까지 10초가 안 남았으면 기록을 지운다. 길이를 읽기 전이거나 오류가 난 세션은 기록을 건드리지 않는다. 다시 열 때 기록의 identity(8절)가 지금 파일과 같으면 메타데이터를 읽은 뒤 그 위치로 정확히 옮기고 나서 재생을 시작하므로(자동 재생을 미룸) 처음 소리가 새지 않는다. 이어볼 때 `{시간}부터 이어서 재생합니다` 알림에 `처음부터` 버튼을 붙이며, 누르면 처음으로 가고 기록을 지운다. 끄면 기록하지도 이어보지도 않는다(남은 기록은 그대로 둔다).
 - 자막: 동영상과 같은 폴더에서 이름이 같거나(`영상.srt`) 이름 뒤에 점과 꼬리표가 붙은(`영상.ko.smi`) SRT, WebVTT, SAMI 파일을 찾는다. 이름이 같은 파일이 먼저이고 나머지는 이름순이다. `videoSubtitles`가 켜져 있으면 첫 파일을 자동으로 켠다. 자막 메뉴에서 끄기, 다른 파일 고르기, 파일 직접 열기, 싱크 조정(0.1초 단위)을 할 수 있다. 인코딩은 BOM(UTF-8/UTF-16)을 먼저 보고, 없으면 UTF-8, 올바른 UTF-8이 아니면 CP949로 읽는다. 서식 태그는 지우고 글자만 화면 아래 가운데에 반투명 검은 바탕으로 보인다(글자 크기는 읽기 영역 높이의 4.5%, 16~48px). SAMI에 언어 클래스가 여럿이면 `KR`/`KO`가 든 클래스를 고른다. 16MiB를 넘는 자막 파일은 읽지 않는다.
 - 소리 트랙이 둘 이상이면 자막 메뉴의 소리 트랙 하위 메뉴에서 고른다(언어·이름 메타데이터가 있으면 함께 보인다).
 - `Ctrl+C`(이미지 복사)는 포스터가 아니라 지금 보이는 프레임을 PNG로 복사한다. 회전/반전과 글자 인식은 동영상에서 실행하지 않는다(헤더 버튼·우클릭 메뉴·팔레트 비활성). 우클릭 메뉴에는 재생/일시정지, 음소거, 반복 재생, 자막 켜기/끄기가 붙는다.
@@ -529,11 +530,12 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 | `settings`        | `SettingsState` 전체                                    | 1개 객체 |
 | `recentFiles`     | 최근 경로 배열(최신 먼저)                               | 20       |
 | `archiveProgress` | 아카이브 경로 → `{ entry, index, total, identity? }`. `identity`는 파일 크기와 수정 시각(나노초)이며 내용 교체 검증에 쓴다(8절) | 100      |
+| `videoProgress`   | 동영상 경로 → `{ position, duration, identity? }`(초). 이어보기 위치(7.6절). 1.x(Tauri)에는 없던 키다 | 100      |
 
 - 최근 파일은 중복 제거 후 맨 앞에 넣고 자른다. `recordRecentFiles=false`면 목록을 숨기고 자동 열기도 막는다.
 - 최근 파일 카드의 아카이브 항목은 읽기 진도(`index+1/total`)를 함께 표시한다. 표시 전에 진도 기록의 identity를 지금 파일과 비교하고, 다르면 진도를 숨긴다(8절).
 - `cacheStorageMode`는 `temporary | persistent` 중 하나를 저장하며 기본값은 `persistent`다. 값이 손상됐거나 없으면 `persistent`로 복원한다.
-- 설정 읽기는 어긋난 부분만 버린다. 설정 값 하나가 어긋나면 그 값만 기본값으로 되돌리고, 묶음 설정(`shortcuts`, `wheel`, `mouse`)은 어긋난 항목만 기본값으로 둔다. 최상위 키(`recentFiles`, `archiveProgress`, `paletteMru`, `theme`, `window`)는 모양이 어긋난 키만 비우며 `recentFiles`와 `paletteMru`는 문자열이 아닌 원소만 건너뛴다. 읽을 때도 위 상한을 적용한다(이어보기 기록은 최근 것을 남긴다). JSON으로 해석할 수 없는 문서만 전체를 기본값으로 시작한다(13절의 원본 백업). 언어는 저장값이 없으면 시스템 언어를 쓴다.
+- 설정 읽기는 어긋난 부분만 버린다. 설정 값 하나가 어긋나면 그 값만 기본값으로 되돌리고, 묶음 설정(`shortcuts`, `wheel`, `mouse`)은 어긋난 항목만 기본값으로 둔다. 최상위 키(`recentFiles`, `archiveProgress`, `videoProgress`, `paletteMru`, `theme`, `window`)는 모양이 어긋난 키만 비우며 `recentFiles`와 `paletteMru`는 문자열이 아닌 원소만 건너뛴다. 읽을 때도 위 상한을 적용한다(이어보기 기록은 최근 것을 남긴다). JSON으로 해석할 수 없는 문서만 전체를 기본값으로 시작한다(13절의 원본 백업). 언어는 저장값이 없으면 시스템 언어를 쓴다.
 - 저장 방식 변경은 현재 프로세스의 캐시 루트를 즉시 바꾸지 않고 다음 실행부터 적용한다. 영구 캐시를 끄는 경우 다음 시작 시 이전 `cache-v*`을 정리한다.
 
 ## 13. 설정
@@ -586,6 +588,7 @@ CBZ/ZIP 안의 `ComicInfo.xml`은 메타데이터 읽기와 표지 지정(`Front
 | `videoMuted`            | 동영상 음소거 (재생 중 바꾸면 기억)                                     | `false`                            |
 | `videoLoop`             | 동영상 반복 재생                                                        | `false`                            |
 | `videoSubtitles`        | 같은 이름의 자막 파일 자동으로 켜기                                     | `true`                             |
+| `videoResume`           | 마지막으로 보던 위치부터 이어서 재생(7.6절)                             | `true`                             |
 
 앱 밝기(테마)는 설정 객체가 아니라 저장소의 별도 키다(`시스템 | 라이트 | 다크`, 기본 `시스템`, `app/src/settings.rs` `ThemeChoice`). `시스템`은 실행 중에도 OS 밝기 변화를 즉시 따라간다(3.3절).
 
@@ -838,7 +841,7 @@ UI 분류 5종:
 - Windows 11 Snap Layouts: gpui-kit 타이틀바의 최대화 버튼은 창 컨트롤 영역(`WindowControlArea::Max`)으로 등록돼 있어 Windows가 `HTMAXBUTTON`으로 처리한다. 앱이 따로 오버레이를 두지 않는다. 헤더의 일반 버튼은 `.occlude()`로 묶어 캡션 드래그 영역으로 취급되지 않게 한다. 최소 폭 500 논리 px에서 좌우 메뉴와 캡션 버튼을 보존하도록 헤더의 보조 그룹은 폭에 따라 단계적으로 접고 버튼 그룹은 줄어들지 않는다.
 - 설치 프로그램: NSIS 하나만 만든다(`pwsh scripts/Build-Installer.ps1`, 결과물 `target/AraView-<버전>-setup.exe`). 1.x(Tauri) 설치본과 같은 정체성(설치 폴더 `%LOCALAPPDATA%\AraView`, 실행 파일 `araview.exe`, 제거 항목 `AraView`, 시작 메뉴 바로가기)을 써서 같은 자리에 덮어쓴다. 설치 중 앱이 실행 중이면 종료를 요청한다.
 - 릴리스 파이프라인: 릴리스는 `main` 한 곳에서 낸다. `npm run release -- patch|minor|major|<X.Y.Z>`(`scripts/release.mjs`)가 `main`에서 `vX.Y.Z` 태그를 만들고, 스크립트가 `app/Cargo.toml`과 `Cargo.lock`, `vcpkg.json`의 버전을 올려 커밋한 뒤 `main`과 태그를 함께 푸시한다. 버전 파일에 베타 채널 시절의 `X.Y.Z-beta.N`이 남아 있어도 정식 버전을 계산한다(규칙은 `docs/releasing.md`). 태그 푸시를 `.github/workflows/release.yml`이 받아 태그와 버전 파일의 일치, 서명 키 Secrets를 확인한 뒤 검증(cargo fmt/test/clippy, 보안 감사, 라이선스 검사), 설치 프로그램 빌드, 서명, 업데이트 피드 생성, 원본 저장소 `ara-hwang/araview` 릴리스 생성까지 자동으로 수행한다. Windows 설치 프로그램은 긴 rustc 인자 경로를 줄이기 위해 짧은 드라이브 경로에서 빌드하고 vcpkg 런타임 DLL을 명시적으로 스테이징한다. 릴리스는 Latest가 되는 정식 릴리스와 `update-feed.json`, `latest-gpui.json`을 만든다. `ci.yml`이 검증을 담당하고 릴리스가 이를 재사용한다. 권한과 절차 상세는 `docs/releasing.md`를 따른다.
-- 파일 연결(Windows): 연결은 OS 확인 없이 바꿀 수 없다. 연결 대상은 §2의 47종 이미지와 `cbz`, `zip`이며 별도 목록을 두지 않는다.
+- 파일 연결(Windows): 연결은 OS 확인 없이 바꿀 수 없다. 연결 대상은 §2의 47종 이미지와 `cbz`, `zip`, 그리고 2.4절의 동영상 15종이며(`file_assoc::associated_extensions`가 `SUPPORTED_EXTENSIONS`와 `VIDEO_EXTENSIONS`를 이어 쓴다) 별도 목록을 두지 않는다. 설정의 연결 목록도 이 순서다. 1.x에서 남긴 동영상 연결을 지우던 정리 단계는 없앴다. 동영상 ProgID에는 탐색기 썸네일 슬롯을 두지 않는다.
 - HEIC/HEIF는 vcpkg `libheif[core,aom]`(1.21 이상, AVIF 시퀀스 디코드에 필요) + `libde265`(HEVC), `aom`(AV1, AVIF 표시/썸네일/히스토그램)만 사용한다. 동적 링크(DLL 동봉)다. 설치와 DLL 복사는 `docs/development.md`를 따른다.
 
 ### 20.1 자동 업데이트

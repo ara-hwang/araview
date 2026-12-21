@@ -397,7 +397,11 @@ impl AraView {
             this.system_appearance_changed(window, cx)
         })
         .detach();
-        window.on_window_should_close(cx, |_, cx| {
+        let view = cx.weak_entity();
+        window.on_window_should_close(cx, move |_, cx| {
+            // 재생 중인 동영상 위치를 남기고 나서 설정을 쓴다(SPEC §7.6).
+            view.update(cx, |this, cx| this.remember_video_position(cx))
+                .ok();
             SettingsStore::flush(cx);
             true
         });

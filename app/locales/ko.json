@@ -314,7 +314,8 @@
       "title": "동영상",
       "autoplay": "열면 바로 재생",
       "loop": "반복 재생",
-      "subtitles": "같은 이름의 자막 파일 자동으로 켜기"
+      "subtitles": "같은 이름의 자막 파일 자동으로 켜기",
+      "resume": "마지막으로 보던 위치부터 이어서 재생"
     }
   },
   "home": {
@@ -670,7 +671,8 @@
       "subtitlesMissing": "자막 파일이 없습니다",
       "subtitleDelay": "자막 싱크 {{offset}}초",
       "subtitleFail": "자막을 읽지 못했습니다",
-      "copyFrame": "현재 프레임을 복사했습니다"
+      "copyFrame": "현재 프레임을 복사했습니다",
+      "resumed": "{{time}}부터 이어서 재생합니다"
     }
   },
   "confirm": {
@@ -744,6 +746,21 @@
     "pgm": "PGM 이미지",
     "pbm": "PBM 이미지",
     "cbz": "만화 아카이브",
-    "zip": "ZIP 아카이브"
+    "zip": "ZIP 아카이브",
+    "mp4": "MP4 동영상",
+    "m4v": "M4V 동영상",
+    "mov": "QuickTime 동영상",
+    "mkv": "Matroska 동영상",
+    "webm": "WebM 동영상",
+    "avi": "AVI 동영상",
+    "wmv": "WMV 동영상",
+    "asf": "ASF 동영상",
+    "mpg": "MPEG 동영상",
+    "mpeg": "MPEG 동영상",
+    "ts": "MPEG-TS 동영상",
+    "m2ts": "Blu-ray MPEG-TS 동영상",
+    "mts": "AVCHD 동영상",
+    "3gp": "3GPP 동영상",
+    "3g2": "3GPP2 동영상"
   }
 }

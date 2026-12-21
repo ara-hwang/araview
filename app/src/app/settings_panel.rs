@@ -769,6 +769,12 @@ impl SettingsPanel {
                         s.video_subtitles,
                         |settings, value| settings.video_subtitles = value,
                     ),
+                    (
+                        "video-resume",
+                        "settings.video.resume",
+                        s.video_resume,
+                        |settings, value| settings.video_resume = value,
+                    ),
                 ]
                 .into_iter()
                 .map(|(id, key, checked, set)| {

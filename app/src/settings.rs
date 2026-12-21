@@ -1,7 +1,7 @@
 //! 설정, 최근 파일, 아카이브 이어보기 기록과 그 영속화(SPEC §12, §13).
 //!
 //! 파일 모양은 Tauri 앱의 `settings.json`과 같다: `settings`, `recentFiles`,
-//! `archiveProgress` 세 키. 저장 위치만 식별자가 달라 두 앱이 서로 덮어쓰지 않는다.
+//! `archiveProgress` 세 키. 동영상 이어보기 기록(`videoProgress`)은 이 앱이 더한 키다. 저장 위치만 식별자가 달라 두 앱이 서로 덮어쓰지 않는다.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -17,6 +17,7 @@ mod writer;
 
 pub const RECENT_FILES_LIMIT: usize = 20;
 pub const ARCHIVE_PROGRESS_LIMIT: usize = 100;
+pub const VIDEO_PROGRESS_LIMIT: usize = 100;
 pub const PALETTE_MRU_LIMIT: usize = 5;
 
 /// 이미지 미리 로드 전략(SPEC §9.1). 페이지 캐시의 바이트 상한은 `CacheMax`가 따로 정한다.
@@ -484,6 +485,8 @@ pub struct Settings {
     pub video_loop: bool,
     /// 동영상과 같은 이름의 자막 파일을 자동으로 켠다.
     pub video_subtitles: bool,
+    /// 동영상을 마지막으로 보던 위치부터 다시 재생한다(SPEC §7.6, §12).
+    pub video_resume: bool,
 }
 
 impl Default for Settings {
@@ -533,6 +536,7 @@ impl Default for Settings {
             video_muted: false,
             video_loop: false,
             video_subtitles: true,
+            video_resume: true,
         }
     }
 }
@@ -578,6 +582,26 @@ pub struct ArchiveProgress {
     pub identity: Option<FileIdentity>,
 }
 
+/// 동영상 이어보기 기록(SPEC §7.6, §12). 위치와 길이는 초다.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct VideoProgress {
+    pub position: f64,
+    pub duration: f64,
+    /// 파일 identity(SPEC §8). 같은 경로의 파일이 바뀌었으면 기록을 쓰지 않는다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<FileIdentity>,
+}
+
+impl VideoProgress {
+    /// 이 기록을 지금 파일에서 이어볼 수 있는지. 규칙은 아카이브 기록과 같다.
+    pub fn matches_identity(&self, current: Option<FileIdentity>) -> bool {
+        match (&self.identity, current) {
+            (Some(stored), Some(current)) => *stored == current,
+            _ => true,
+        }
+    }
+}
+
 impl ArchiveProgress {
     /// 이 기록을 지금 파일 identity에서도 이어볼 수 있는지. identity가 기록된
     /// 기록만 검증하고, 지금 파일을 못 읽는 경우(없어서 열기가 어차피 실패함)는
@@ -601,6 +625,8 @@ struct StoreFile {
     /// 삽입 순서를 LRU로 쓰므로 (경로, 기록) 쌍 목록으로 들고, 파일에는 객체로 쓴다.
     #[serde(with = "progress_map")]
     archive_progress: Vec<(String, ArchiveProgress)>,
+    #[serde(with = "progress_map")]
+    video_progress: Vec<(String, VideoProgress)>,
     theme: serde_json::Value,
     window: serde_json::Value,
     #[serde(deserialize_with = "lenient_strings")]
@@ -625,12 +651,14 @@ fn lenient_strings<'de, D: serde::Deserializer<'de>>(
 }
 
 mod progress_map {
-    use super::ArchiveProgress;
-    use serde::ser::SerializeMap as _;
-    use serde::{Deserialize as _, Deserializer, Serializer};
+    use std::marker::PhantomData;
 
-    pub fn serialize<S: Serializer>(
-        items: &[(String, ArchiveProgress)],
+    use serde::de::DeserializeOwned;
+    use serde::ser::SerializeMap as _;
+    use serde::{Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer, T: Serialize>(
+        items: &[(String, T)],
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(Some(items.len()))?;
@@ -640,15 +668,15 @@ mod progress_map {
         map.end()
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(
+    pub fn deserialize<'de, D: Deserializer<'de>, T: DeserializeOwned>(
         deserializer: D,
-    ) -> Result<Vec<(String, ArchiveProgress)>, D::Error> {
+    ) -> Result<Vec<(String, T)>, D::Error> {
         // serde_json의 preserve_order 없이도 파일 순서를 지키려고 직접 순회한다.
-        struct Visitor;
-        impl<'de> serde::de::Visitor<'de> for Visitor {
-            type Value = Vec<(String, ArchiveProgress)>;
+        struct Visitor<T>(PhantomData<T>);
+        impl<'de, T: DeserializeOwned> serde::de::Visitor<'de> for Visitor<T> {
+            type Value = Vec<(String, T)>;
             fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("archive progress map")
+                f.write_str("progress map")
             }
             fn visit_map<A: serde::de::MapAccess<'de>>(
                 self,
@@ -658,7 +686,7 @@ mod progress_map {
                 while let Some(key) = access.next_key::<String>()? {
                     // 한 항목이 깨져도 나머지 기록은 살린다.
                     let value = access.next_value::<serde_json::Value>()?;
-                    if let Ok(progress) = ArchiveProgress::deserialize(value) {
+                    if let Ok(progress) = serde_json::from_value::<T>(value) {
                         out.push((key, progress));
                     }
                 }
@@ -692,7 +720,7 @@ mod progress_map {
                 Ok(Vec::new())
             }
         }
-        deserializer.deserialize_any(Visitor)
+        deserializer.deserialize_any(Visitor(PhantomData))
     }
 }
 
@@ -705,6 +733,7 @@ pub struct SettingsStore {
     /// 명령 팔레트에서 최근에 실행한 명령 ID(최신 먼저).
     pub palette_mru: Vec<String>,
     archive_progress: Vec<(String, ArchiveProgress)>,
+    video_progress: Vec<(String, VideoProgress)>,
     writer: Option<writer::SettingsWriter>,
 }
 
@@ -766,6 +795,9 @@ impl SettingsStore {
             .len()
             .saturating_sub(ARCHIVE_PROGRESS_LIMIT);
         archive_progress.drain(..overflow);
+        let mut video_progress = file.video_progress;
+        let overflow = video_progress.len().saturating_sub(VIDEO_PROGRESS_LIMIT);
+        video_progress.drain(..overflow);
         Self {
             settings,
             recent_files,
@@ -774,6 +806,7 @@ impl SettingsStore {
             window: serde_json::from_value(file.window).ok(),
             palette_mru,
             archive_progress,
+            video_progress,
             writer,
         }
     }
@@ -884,6 +917,32 @@ impl SettingsStore {
         store.save();
     }
 
+    pub fn video_progress(&self, video: &str) -> Option<&VideoProgress> {
+        self.video_progress
+            .iter()
+            .find(|(path, _)| path == video)
+            .map(|(_, progress)| progress)
+    }
+
+    /// 동영상 위치를 기록한다. `None`이면 기록을 지운다(끝까지 봤거나 처음 부분).
+    pub fn set_video_progress(cx: &mut App, video: &str, progress: Option<VideoProgress>) {
+        let store = cx.global_mut::<Self>();
+        let existing = store.video_progress(video);
+        if existing == progress.as_ref() {
+            return;
+        }
+        store.video_progress.retain(|(path, _)| path != video);
+        if let Some(progress) = progress {
+            store.video_progress.push((video.to_owned(), progress));
+            let overflow = store
+                .video_progress
+                .len()
+                .saturating_sub(VIDEO_PROGRESS_LIMIT);
+            store.video_progress.drain(..overflow);
+        }
+        store.save();
+    }
+
     fn save(&self) {
         let Some(writer) = &self.writer else {
             return;
@@ -892,6 +951,7 @@ impl SettingsStore {
             settings: serde_json::to_value(&self.settings).unwrap_or_default(),
             recent_files: self.recent_files.clone(),
             archive_progress: self.archive_progress.clone(),
+            video_progress: self.video_progress.clone(),
             theme: serde_json::to_value(self.theme).unwrap_or_default(),
             window: serde_json::to_value(self.window).unwrap_or_default(),
             palette_mru: self.palette_mru.clone(),
@@ -1048,6 +1108,8 @@ mod tests {
             ("archiveProgress", "null"),
             ("archiveProgress", "\"none\""),
             ("archiveProgress", "3"),
+            ("videoProgress", "null"),
+            ("videoProgress", "[1]"),
             ("paletteMru", "null"),
         ] {
             let document = format!(r#"{{"settings":{{"loopNavigation":true}},"{key}":{value}}}"#);
@@ -1312,6 +1374,66 @@ mod tests {
         // identity 직렬화 키는 camelCase다.
         let saved = serde_json::to_value(&progress).expect("기록 직렬화");
         assert_eq!(saved["identity"]["modifiedNanos"], serde_json::json!(42));
+    }
+
+    /// 동영상 이어보기 기록은 `videoProgress`에 경로별로 남고, 깨진 항목만 버리며
+    /// 읽을 때 최근 기록을 상한까지 남긴다.
+    #[test]
+    fn video_progress_loads_trims_and_round_trips() {
+        assert!(Settings::default().video_resume);
+        let dir = tempfile::tempdir().unwrap();
+        let mut progress: serde_json::Map<String, serde_json::Value> = (0..VIDEO_PROGRESS_LIMIT
+            + 2)
+            .map(|index| {
+                (
+                    format!("C:/clip-{index:03}.mp4"),
+                    serde_json::json!({"position": 42.5, "duration": 600.0}),
+                )
+            })
+            .collect();
+        progress.insert(
+            "C:/broken.mp4".to_owned(),
+            serde_json::json!({"position": "x"}),
+        );
+        let document = serde_json::json!({ "videoProgress": progress });
+        std::fs::write(
+            dir.path().join("settings.json"),
+            serde_json::to_vec(&document).unwrap(),
+        )
+        .unwrap();
+
+        let store = SettingsStore::load(Some(dir.path().to_owned()));
+
+        assert_eq!(store.video_progress.len(), VIDEO_PROGRESS_LIMIT);
+        assert!(store.video_progress("C:/clip-001.mp4").is_none());
+        assert!(store.video_progress("C:/broken.mp4").is_none());
+        let kept = store.video_progress("C:/clip-101.mp4").unwrap();
+        assert_eq!(kept.position, 42.5);
+        assert_eq!(kept.identity, None);
+
+        let identity = FileIdentity {
+            size: 7,
+            modified_nanos: 9,
+        };
+        let saved = VideoProgress {
+            position: 12.0,
+            duration: 90.0,
+            identity: Some(identity),
+        };
+        assert!(saved.matches_identity(Some(identity)));
+        assert!(!saved.matches_identity(Some(FileIdentity {
+            size: 8,
+            modified_nanos: 9,
+        })));
+        let file = StoreFile {
+            video_progress: vec![("C:/a.mp4".to_owned(), saved.clone())],
+            ..StoreFile::default()
+        };
+        let text = serde_json::to_string(&file).unwrap();
+        let back: StoreFile = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.video_progress, [("C:/a.mp4".to_owned(), saved)]);
+        let value = serde_json::to_value(&file).unwrap();
+        assert_eq!(value["videoProgress"]["C:/a.mp4"]["position"], 12.0);
     }
 
     /// 재생/정지는 `Space`가 기본이고(SPEC §14.1), 기본 단축키끼리 겹치지 않는다.

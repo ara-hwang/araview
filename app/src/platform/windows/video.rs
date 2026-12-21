@@ -36,10 +36,11 @@ use windows::Win32::Media::MediaFoundation::{
     CLSID_MFMediaEngineClassFactory, IMFAttributes, IMFDXGIDeviceManager, IMFMediaEngine,
     IMFMediaEngineClassFactory, IMFMediaEngineEx, IMFMediaEngineNotify, IMFMediaEngineNotify_Impl,
     MF_MEDIA_ENGINE_CALLBACK, MF_MEDIA_ENGINE_DXGI_MANAGER, MF_MEDIA_ENGINE_EVENT_ERROR,
-    MF_MEDIA_ENGINE_EVENT_NOTIFYSTABLESTATE, MF_MEDIA_ENGINE_SEEK_MODE_APPROXIMATE,
-    MF_MEDIA_ENGINE_SEEK_MODE_NORMAL, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_MT_MAJOR_TYPE,
-    MF_SD_LANGUAGE, MF_SD_STREAM_NAME, MF_VERSION, MFARGB, MFCreateAttributes,
-    MFCreateDXGIDeviceManager, MFMediaType_Audio, MFSTARTUP_LITE, MFShutdown, MFStartup,
+    MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA, MF_MEDIA_ENGINE_EVENT_NOTIFYSTABLESTATE,
+    MF_MEDIA_ENGINE_SEEK_MODE_APPROXIMATE, MF_MEDIA_ENGINE_SEEK_MODE_NORMAL,
+    MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_MT_MAJOR_TYPE, MF_SD_LANGUAGE, MF_SD_STREAM_NAME,
+    MF_VERSION, MFARGB, MFCreateAttributes, MFCreateDXGIDeviceManager, MFMediaType_Audio,
+    MFSTARTUP_LITE, MFShutdown, MFStartup,
 };
 use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantClear};
 use windows::Win32::System::Com::{
@@ -66,6 +67,8 @@ pub struct VideoOptions {
     pub volume: f64,
     pub muted: bool,
     pub looping: bool,
+    /// 이어보기 위치(초). 메타데이터를 읽은 뒤 이 위치로 옮기고 나서 재생을 시작한다.
+    pub start_at: Option<f64>,
 }
 
 /// 소리 트랙 하나.
@@ -456,7 +459,9 @@ impl Player {
             let _ = engine.SetVolume(options.volume.clamp(0.0, 1.0));
             let _ = engine.SetMuted(options.muted);
             let _ = engine.SetLoop(options.looping);
-            let _ = engine.SetAutoPlay(options.autoplay);
+            // 이어볼 위치가 있으면 처음부터 소리가 나지 않게 자동 재생을 미루고,
+            // 메타데이터를 읽은 뒤 위치를 옮기고 나서 재생한다(`run`).
+            let _ = engine.SetAutoPlay(options.autoplay && options.start_at.is_none());
             let wide = HSTRING::from(path.as_os_str());
             engine
                 .SetSource(&BSTR::from_wide(&wide))
@@ -913,6 +918,9 @@ fn run(
     };
     let mut last_woken_position = -1.0;
     let mut tracks: Vec<AudioTrack> = Vec::new();
+    let mut pending_start = options
+        .start_at
+        .map(|position| (position, options.autoplay));
     let mut last_state_check = Instant::now();
     loop {
         let paused = shared
@@ -989,6 +997,19 @@ fn run(
                     // 메타데이터·트랙이 바뀌면 소리 트랙 목록을 다시 읽는다.
                     if matches!(event, 10 | 1010 | 1000) {
                         tracks = player.audio_tracks();
+                    }
+                    if event == MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA.0 as u32
+                        && let Some((position, autoplay)) = pending_start.take()
+                    {
+                        // SAFETY: 살아 있는 엔진의 길이를 읽고 재생을 시작한다.
+                        let duration = unsafe { player.engine.GetDuration() };
+                        if position.is_finite() && (!duration.is_finite() || position < duration) {
+                            player.seek(position, true);
+                        }
+                        if autoplay {
+                            // SAFETY: 위와 같다.
+                            let _ = unsafe { player.engine.Play() };
+                        }
                     }
                 }
             }
