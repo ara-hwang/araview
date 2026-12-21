@@ -555,4 +555,33 @@ mod tests {
         std::fs::write(&good, b"1\n00:00:00,000 --> 00:00:01,000\nok\n").expect("파일 쓰기");
         assert_eq!(Subtitles::load(&good).unwrap().cues().len(), 1);
     }
+
+    #[test]
+    fn repo_samples_pair_both_subtitle_files_with_the_video() {
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples");
+        let names: Vec<String> = find_sidecars(&samples.join("sample.mp4"))
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["sample.srt", "sample.ko.smi"]);
+
+        let srt = Subtitles::load(&samples.join("sample.srt")).expect("SRT 샘플");
+        assert_eq!(srt.cues().len(), 6);
+        assert_eq!(
+            srt.text_at(1_000).as_deref(),
+            Some("SRT 자막 1번 (0초~4초)")
+        );
+        assert_eq!(srt.text_at(4_500), None);
+
+        // SAMI 샘플은 CP949로 저장했다. 한국어 클래스만 남고 &nbsp; 줄에서 지워진다.
+        let smi_path = samples.join("sample.ko.smi");
+        assert!(std::str::from_utf8(&std::fs::read(&smi_path).expect("SMI 읽기")).is_err());
+        let smi = Subtitles::load(&smi_path).expect("SMI 샘플");
+        assert_eq!(smi.cues().len(), 6);
+        assert_eq!(
+            smi.text_at(26_000).as_deref(),
+            Some("SMI 자막 6번 (25초~29초)")
+        );
+        assert_eq!(smi.text_at(29_500), None);
+    }
 }
