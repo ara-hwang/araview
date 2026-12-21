@@ -314,7 +314,7 @@
       "title": "Video",
       "autoplay": "Play when opened",
       "loop": "Loop playback",
-      "subtitles": "Turn on subtitles with the same name automatically",
+      "subtitles": "Turn on same-name subtitle files or embedded subtitles automatically",
       "resume": "Resume from where you left off"
     }
   },
@@ -378,7 +378,8 @@
       "subtitles": "Subtitles",
       "subtitlesOff": "Subtitles off",
       "subtitleOpen": "Open subtitle file…",
-      "subtitleNone": "No subtitle file with the same name",
+      "subtitleNone": "No subtitle file with the same name or embedded subtitles",
+      "subtitleEmbedded": "Embedded: {{name}}",
       "subtitleDelay": "Sync {{offset}} s",
       "subtitleDelayReset": "Reset sync",
       "audioTrack": "Audio track",
@@ -668,7 +669,7 @@
       "loopOff": "Loop off",
       "subtitlesOn": "Subtitles on: {{name}}",
       "subtitlesOff": "Subtitles off",
-      "subtitlesMissing": "No subtitle file found",
+      "subtitlesMissing": "No subtitles found",
       "subtitleDelay": "Subtitle sync {{offset}} s",
       "subtitleFail": "Couldn't read the subtitles",
       "copyFrame": "Copied the current frame",

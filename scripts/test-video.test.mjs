@@ -13,6 +13,7 @@ const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 const MEDIA = {
   "sample.mp4": { width: 320, height: 180, duration: 30, audioTracks: 2, subtitles: ["sample.srt", "sample.ko.smi"] },
   "sample-portrait.mp4": { width: 180, height: 320, duration: 5, audioTracks: 0, subtitles: [] },
+  "sample-subs.mkv": { width: 320, height: 180, duration: 6, audioTracks: 1, subtitles: [], embedded: [3, 4] },
 }
 
 // SPEC §7.6의 동작을 단순하게 흉내 낸다. bugs로 일부러 틀린 동작을 넣을 수 있다.
@@ -43,7 +44,7 @@ function fakeViewer({ bugs = {}, initialPath = "C:\\photos\\cat.jpg", viewMode =
     closeSession()
     app.path = file
     const name = path.win32.basename(file).toLowerCase()
-    const media = MEDIA[name] ?? { width: 3840, height: 2160, duration: 60, audioTracks: 1, subtitles: [] }
+    const media = MEDIA[name] ?? { width: 3840, height: 2160, duration: 60, audioTracks: 1, subtitles: [], fps: 30 }
     app.imageSize = { width: media.width, height: media.height }
     const s = {
       key: file.toLowerCase(),
@@ -54,7 +55,13 @@ function fakeViewer({ bugs = {}, initialPath = "C:\\photos\\cat.jpg", viewMode =
       playing: false,
       rate: 1,
       audioTracks: bugs.oneAudioTrack ? 1 : media.audioTracks,
-      tracks: media.subtitles.map((sub) => path.join(path.dirname(file), sub)),
+      tracks: [
+        ...media.subtitles.map((sub) => path.join(path.dirname(file), sub)),
+        ...(bugs.noEmbedded ? [] : (media.embedded ?? [])).map((number) => `embedded:${number}`),
+      ],
+      embedded: bugs.noEmbedded ? 0 : (media.embedded ?? []).length,
+      fps: media.fps ?? 0,
+      deliveredFrom: null,
       subtitle: null,
       offset: 0,
       frame: null,
@@ -70,6 +77,7 @@ function fakeViewer({ bugs = {}, initialPath = "C:\\photos\\cat.jpg", viewMode =
         s.playing = true
         s.since = now()
       }
+      s.deliveredFrom = position(s)
     }, 30)
   }
   function act(id) {
@@ -166,7 +174,19 @@ function fakeViewer({ bugs = {}, initialPath = "C:\\photos\\cat.jpg", viewMode =
         frame: s.frame,
         subtitle: s.subtitle,
         subtitleTracks: s.tracks.length,
+        embeddedSubtitleTracks: s.embedded,
         subtitleOffsetMs: s.offset,
+        engineFrames: {
+          delivered: Math.floor((position(s) - (s.deliveredFrom ?? 0)) * s.fps * (bugs.choppy ? 0.5 : 1)),
+          dropped: bugs.choppy ? 30 : 0,
+          frameRate: s.fps,
+          intervalAvgMs: 33.3,
+          intervalMaxMs: 41.0,
+          copyAvgMs: 3.1,
+          copyMaxMs: 6.2,
+          latencyAvgMs: 7.5,
+          latencyMaxMs: 12.0,
+        },
         error: null,
       },
     }
@@ -175,7 +195,9 @@ function fakeViewer({ bugs = {}, initialPath = "C:\\photos\\cat.jpg", viewMode =
     switch (request.cmd) {
       case "state":
       case "wait":
+        break
       case "resetFrames":
+        if (app.session) app.session.deliveredFrom = position(app.session)
         break
       case "action":
         act(request.id)
@@ -251,13 +273,17 @@ test("정상 동작하는 뷰어에서는 모든 단계가 PASS이고 처음 상
     "portrait playback frame is tall",
     "resume position",
     "resume record cleared",
+    "open sample-subs.mkv",
+    "embedded subtitle tracks 2",
+    "embedded subtitle auto",
+    "embedded subtitle toggle",
   ]) {
     assert.ok(passed.includes(name), name)
   }
   // 눈으로 볼 단계는 --look 없이 SKIP으로 남는다.
   assert.deepEqual(
     steps.filter((s) => s.status === "SKIP").map((s) => s.name),
-    ["subtitle text", "audio track switch", "portrait upright"],
+    ["subtitle text", "audio track switch", "portrait upright", "embedded subtitle text"],
   )
   // 설정은 그대로, 샘플 이어보기 기록은 지우고, 처음 파일과 보기 모드로 돌아간다.
   assert.deepEqual(
@@ -282,17 +308,31 @@ test("--look이면 눈으로 볼 단계를 묻고 답을 판정으로 남긴다"
       return !question.includes("TOP")
     },
   })
-  assert.equal(questions.length, 3)
+  assert.equal(questions.length, 4)
   assert.deepEqual(failures, ["portrait upright"])
   assert.equal(steps.filter((s) => s.status === "SKIP").length, 0)
 })
 
-test("자기 파일은 재생해 프레임 간격을 참고값으로 남긴다", async () => {
+test("자기 파일은 재생해 끊김을 판정하고 프레임 간격을 참고값으로 남긴다", async () => {
   const clip = "D:\\clips\\4k.mp4"
   const { failures, lines } = await check(fakeViewer(), { paths: [clip], playSeconds: 2 })
   assert.deepEqual(failures, [])
   assert.ok(lines.some((line) => line.startsWith("PASS play 4k.mp4")))
   assert.ok(lines.some((line) => /^INFO frames 4k\.mp4 - source=3840x2160 output=3840x2160 .*max=33\.2ms$/.test(line)))
+  assert.ok(lines.some((line) => /^PASS deliver 4k\.mp4 - delivered=\d+\/\d+ dropped=0 \(30\.00fps\)$/.test(line)))
+  assert.ok(lines.some((line) => /^INFO engine 4k\.mp4 - interval avg=33\.3ms .* copy avg=3\.1ms max=6\.2ms latency avg=7\.5ms$/.test(line)))
+})
+
+test("영상 안 자막을 못 읽으면 그 단계가 FAIL이다", async () => {
+  const { failures } = await check(fakeViewer({ bugs: { noEmbedded: true } }))
+  assert.deepEqual(failures.sort(), ["embedded subtitle toggle", "embedded subtitle tracks 2"])
+})
+
+test("엔진이 프레임을 절반만 넘기면 끊김으로 FAIL이다", async () => {
+  const clip = "D:\\clips\\4k.mp4"
+  const { failures, lines } = await check(fakeViewer({ bugs: { choppy: true } }), { paths: [clip], playSeconds: 3 })
+  assert.deepEqual(failures, ["deliver 4k.mp4"])
+  assert.ok(lines.some((line) => /^FAIL deliver 4k\.mp4 - delivered=\d+\/\d+ dropped=30 \(30\.00fps\)$/.test(line)))
 })
 
 test("앱이 돌려준 경로를 구분자·대소문자·\\\\?\\ 접두사와 상관없이 비교한다", () => {

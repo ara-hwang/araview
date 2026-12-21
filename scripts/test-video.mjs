@@ -6,13 +6,16 @@
 //   같은 이름의 자막 sample.srt(UTF-8)와 sample.ko.smi(CP949).
 // - sample-portrait.mp4: 휴대폰처럼 가로로 눕혀 저장하고 회전 행렬을 붙인 5초 세로 영상.
 //   바르게 서면 위쪽 1/4이 노란 TOP 띠다.
+// - sample-subs.mkv: sample.mp4 앞 6초에 영상 안 자막 트랙 둘(SRT kor "한국어", ASS eng)을 넣은 MKV.
 // 재생, 일시정지, 프레임 이동, 탐색, 속도, 음량, 음소거, 반복, 소리 트랙 수, 자막 찾기·켜고 끄기·싱크,
-// 회전, 이어보기를 확인한다. 실제 마우스·키보드는 건드리지 않는다. 바꾼 음량·음소거·반복은 되돌리고,
+// 회전, 이어보기, 영상 안 자막을 확인한다. 실제 마우스·키보드는 건드리지 않는다. 바꾼 음량·음소거·반복은 되돌리고,
 // 샘플의 이어보기 기록은 지운다. 끝나면 처음 열려 있던 파일과 보기 모드로 돌아간다.
 //
 // 회전 방향, 자막 글자, 소리는 state로 읽을 수 없다. --look을 주면 그 화면에서 멈추고 물어
-// 답을 PASS/FAIL로 남긴다. --path로 4K 영상 같은 자기 파일을 더 주면 몇 초 재생하며 출력 프레임
-// 크기와 GPUI 프레임 간격을 잰다(참고값). 그 파일의 이어보기 기록은 바뀔 수 있다.
+// 답을 PASS/FAIL로 남긴다. --path로 4K 영상 같은 자기 파일을 더 주면 몇 초 재생하며 엔진이 넘긴
+// 프레임 수를 영상의 초당 프레임 수와 견줘 끊김을 판정하고(90% 이상 PASS), 출력 프레임 크기,
+// 엔진 프레임 간격·CPU 복사 시간, GPUI 프레임 간격을 참고값으로 남긴다. 그 파일의 이어보기 기록은
+// 바뀔 수 있다.
 //
 // 사용법(Windows, 개발 빌드 실행 중이거나 --launch):
 //   node scripts/test-video.mjs [--launch] [--look] [--path <파일>]... [--play-seconds <초>]
@@ -30,7 +33,10 @@ export const DEFAULT_PIPE = String.raw`\\.\pipe\com.araview.viewer.dev-control`
 export const SAMPLES = {
   landscape: path.join(ROOT, "samples", "sample.mp4"),
   portrait: path.join(ROOT, "samples", "sample-portrait.mp4"),
+  embedded: path.join(ROOT, "samples", "sample-subs.mkv"),
 }
+/** 끊김 판정: 엔진이 넘긴 프레임이 영상 프레임 수의 이 비율 이상이어야 한다. */
+export const DELIVERY_RATIO = 0.9
 const MODE_ACTIONS = { single: "viewSingle", ltr: "viewLtr", rtl: "viewRtl", webtoon: "viewWebtoon" }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -138,7 +144,7 @@ export async function launch(client, exe = path.join(ROOT, "target", "debug", "a
  * @param {(question: string) => Promise<boolean>} [options.ask] 눈·귀로 볼 단계를 묻는다. 없으면 SKIP
  * @param {(line: string) => void} [options.log]
  * @param {number} [options.timeScale] 기다림 배율(테스트용)
- * @param {{landscape: string, portrait: string}} [options.samples]
+ * @param {{landscape: string, portrait: string, embedded: string}} [options.samples]
  */
 export async function runVideoCheck(client, options = {}) {
   const {
@@ -407,6 +413,47 @@ export async function runVideoCheck(client, options = {}) {
     const cleared = (await current()).position
     step("resume record cleared", cleared < 2, `reopened at ${cleared}`)
 
+    // ----- 영상 안 자막 (MKV) -----
+    state = await openVideo(samples.embedded, 6)
+    v = video(state)
+    const mkvOpened = readyFor(state, samples.embedded, 6) && v.error == null
+    step("open sample-subs.mkv", mkvOpened, fmt(v))
+    if (mkvOpened) {
+      await setPlaying(false)
+      // 영상 안 자막은 재생과 따로 읽으므로 조금 늦게 들어올 수 있다.
+      state = await waitState((s) => video(s)?.embeddedSubtitleTracks >= 2, 5000)
+      v = video(state)
+      step(
+        "embedded subtitle tracks 2",
+        v.embeddedSubtitleTracks === 2 && v.subtitleTracks === 2,
+        `embedded=${v.embeddedSubtitleTracks} total=${v.subtitleTracks}`,
+      )
+      const picked = v.subtitle ?? null
+      if (picked == null) {
+        note("embedded subtitle auto", "자막 자동 켜기(videoSubtitles)가 꺼져 있어 자동 선택은 확인하지 않았습니다")
+      } else {
+        step("embedded subtitle auto", /^embedded:\d+$/.test(picked), `subtitle=${picked}`)
+      }
+      // 켜져 있으면 껐다가 같은 트랙으로, 꺼져 있으면 영상 안 자막을 켰다가 끈다.
+      const flip = await toggleTwice("videoToggleSubtitles", "subtitle")
+      const isEmbedded = (value) => /^embedded:\d+$/.test(String(value))
+      step(
+        "embedded subtitle toggle",
+        picked == null
+          ? isEmbedded(flip.flipped) && flip.after == null
+          : flip.flipped == null && flip.after === picked,
+        `before=${picked} toggled=${flip.flipped} after=${flip.after}`,
+      )
+      if ((await current()).subtitle == null) await client.action("videoToggleSubtitles")
+      // 첫 자막(0.5~2.5초) 안으로 옮겨 멈춘다.
+      await resetToStart()
+      for (let i = 0; i < 24; i++) await client.action("gifNextFrame", 30)
+      await look(
+        "embedded subtitle text",
+        '화면 아래 가운데에 "내장 자막 1번"(한국어 화면) 또는 "Embedded cue 1"(영어 화면)이 보이나요?',
+      )
+    }
+
     // ----- 자기 파일 (참고값) -----
     for (const file of paths) {
       const name = path.win32.basename(file)
@@ -416,8 +463,9 @@ export async function runVideoCheck(client, options = {}) {
         step(`open ${name}`, false, fmt(v))
         continue
       }
-      const from = v.position
+      // 통계를 먼저 지우고 시작 위치를 읽는다. 그 사이 넘어간 프레임은 넘긴 수에만 든다.
       await client.resetFrames()
+      const from = (await current()).position
       await setPlaying(true)
       await sleep(t(playSeconds * 1000))
       state = await client.state()
@@ -426,10 +474,29 @@ export async function runVideoCheck(client, options = {}) {
       await setPlaying(false)
       const advanced = v.position - from
       step(`play ${name}`, advanced >= playSeconds * timeScale * 0.5, `advanced ${advanced.toFixed(2)}s in ${playSeconds}s`)
+      const engine = v.engineFrames ?? null
+      const fps = Number(engine?.frameRate ?? 0)
+      if (engine && fps > 0 && advanced > 0) {
+        // 재생한 영상 시간만큼 나와야 할 프레임 수와 엔진이 UI로 넘긴 수를 견준다.
+        const expected = Math.floor(advanced * fps)
+        step(
+          `deliver ${name}`,
+          engine.delivered >= expected * DELIVERY_RATIO,
+          `delivered=${engine.delivered}/${expected} dropped=${engine.dropped} (${fps.toFixed(2)}fps)`,
+        )
+      } else {
+        note(`deliver ${name}`, "초당 프레임 수를 몰라 끊김은 판정하지 않았습니다")
+      }
       note(
         `frames ${name}`,
         `source=${size(state.imageSize)} output=${size(v.frame)} intervals=${stats.intervals} avg=${Number(stats.avgMs).toFixed(1)}ms max=${Number(stats.maxMs).toFixed(1)}ms`,
       )
+      if (engine) {
+        note(
+          `engine ${name}`,
+          `interval avg=${Number(engine.intervalAvgMs).toFixed(1)}ms max=${Number(engine.intervalMaxMs).toFixed(1)}ms copy avg=${Number(engine.copyAvgMs).toFixed(1)}ms max=${Number(engine.copyMaxMs).toFixed(1)}ms latency avg=${Number(engine.latencyAvgMs).toFixed(1)}ms`,
+        )
+      }
     }
   } finally {
     try {

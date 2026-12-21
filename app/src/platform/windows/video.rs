@@ -5,6 +5,9 @@
 //!   출력과 영상·소리 동기는 Media Engine이 맡고, 이 스레드는 새 영상 프레임이
 //!   나오면(`OnVideoStreamTick`) BGRA 텍스처로 옮긴 뒤 CPU로 읽어 UI에 넘긴다.
 //!   UI는 그 픽셀로 GPUI 이미지를 만들어 그림 자리에 그린다.
+//! - 읽기는 GPU를 기다리지 않는다. 옮긴 프레임은 CPU 읽기용 텍스처 몇 장을 돌려
+//!   가며 복사해 두고, 다음 틱에 GPU가 끝난 것만 기다림 없이(`DO_NOT_WAIT`) 꺼낸다.
+//!   4K처럼 큰 프레임에서 복사가 끝나기를 기다리느라 다음 프레임을 놓치지 않는다.
 //! - 명령(재생, 탐색, 음량 등)은 채널로 받고, 상태와 최신 프레임은 공유 슬롯에
 //!   둔다. 새 소식이 있으면 `wake`를 한 번 부르고, UI가 읽을 때까지 다시 부르지
 //!   않는다.
@@ -26,10 +29,10 @@ use windows::Win32::Graphics::Direct3D::{
 };
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-    D3D11_CREATE_DEVICE_FLAG, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_READ,
-    D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
-    D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Multithread,
-    ID3D11Texture2D,
+    D3D11_CREATE_DEVICE_FLAG, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_FLAG_DO_NOT_WAIT,
+    D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
+    D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
+    ID3D11Multithread, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Media::MediaFoundation::{
@@ -49,7 +52,7 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::Threading::SetEvent;
 use windows::Win32::System::Variant::{VT_CLSID, VT_LPWSTR};
-use windows::core::{BSTR, HSTRING, Interface, implement};
+use windows::core::{BSTR, HRESULT, HSTRING, Interface, implement};
 
 /// 새 프레임을 확인하는 간격. 120Hz 화면에서도 프레임을 놓치지 않는다.
 const TICK: Duration = Duration::from_millis(4);
@@ -59,6 +62,11 @@ const IDLE_TICK: Duration = Duration::from_millis(16);
 const POSITION_WAKE: f64 = 0.25;
 /// 출력 프레임 한 변 상한. 4K보다 큰 영상은 줄여서 읽는다.
 const MAX_OUTPUT_SIDE: u32 = 4096;
+/// GPU 복사가 끝나기를 기다리는 CPU 읽기용 텍스처 수. 셋이면 4K 60fps에서도
+/// 두 틱 넘게 밀리지 않는다.
+const READBACK_SLOTS: usize = 3;
+/// 기다림 없이 매핑했는데 GPU가 아직 그리는 중이다(`DXGI_ERROR_WAS_STILL_DRAWING`).
+const WAS_STILL_DRAWING: HRESULT = HRESULT(0x887a_000a_u32 as i32);
 
 /// 열 때 정하는 재생 설정.
 #[derive(Clone, Debug)]
@@ -120,6 +128,65 @@ impl PlaybackState {
     }
 }
 
+/// 엔진 쪽 프레임 통계. 개발 빌드 진단과 점검 스크립트가 4K 재생을 잰다.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct EngineFrameStats {
+    /// UI로 넘긴 프레임 수.
+    pub delivered: u64,
+    /// 읽기 전에 다음 프레임에 밀려 버린 프레임 수(읽기 대기열이 찼거나, UI가
+    /// 가져가기 전에 새 프레임이 왔다).
+    pub dropped: u64,
+    /// 넘긴 프레임 사이 간격(ms) 합과 최대.
+    pub intervals: u64,
+    pub interval_total_ms: f64,
+    pub interval_max_ms: f64,
+    /// 매핑한 텍스처를 CPU 메모리로 옮기는 데 걸린 시간(ms) 합과 최대.
+    pub copy_total_ms: f64,
+    pub copy_max_ms: f64,
+    /// GPU에 복사를 넣고 꺼낼 때까지 걸린 시간(ms) 합과 최대.
+    pub latency_total_ms: f64,
+    pub latency_max_ms: f64,
+}
+
+impl EngineFrameStats {
+    fn record(&mut self, interval: Option<Duration>, copy: Duration, latency: Duration) {
+        self.delivered += 1;
+        if let Some(interval) = interval {
+            let ms = interval.as_secs_f64() * 1000.0;
+            self.intervals += 1;
+            self.interval_total_ms += ms;
+            self.interval_max_ms = self.interval_max_ms.max(ms);
+        }
+        let copy = copy.as_secs_f64() * 1000.0;
+        self.copy_total_ms += copy;
+        self.copy_max_ms = self.copy_max_ms.max(copy);
+        let latency = latency.as_secs_f64() * 1000.0;
+        self.latency_total_ms += latency;
+        self.latency_max_ms = self.latency_max_ms.max(latency);
+    }
+
+    /// 평균 간격(ms). 간격이 없으면 0이다.
+    pub fn interval_avg_ms(&self) -> f64 {
+        average(self.interval_total_ms, self.intervals)
+    }
+
+    pub fn copy_avg_ms(&self) -> f64 {
+        average(self.copy_total_ms, self.delivered)
+    }
+
+    pub fn latency_avg_ms(&self) -> f64 {
+        average(self.latency_total_ms, self.delivered)
+    }
+}
+
+fn average(total: f64, count: u64) -> f64 {
+    if count == 0 {
+        0.0
+    } else {
+        total / count as f64
+    }
+}
+
 /// 한 프레임의 BGRA 픽셀(알파 255).
 pub struct VideoFrame {
     pub width: u32,
@@ -156,6 +223,7 @@ enum Message {
 struct Shared {
     state: Mutex<PlaybackState>,
     frame: Mutex<Option<VideoFrame>>,
+    stats: Mutex<EngineFrameStats>,
     /// UI가 아직 읽지 않은 소식이 있어 이미 깨웠는지.
     woken: AtomicBool,
     wake: Box<dyn Fn() + Send + Sync>,
@@ -193,6 +261,7 @@ impl VideoEngine {
                 ..PlaybackState::default()
             }),
             frame: Mutex::new(None),
+            stats: Mutex::new(EngineFrameStats::default()),
             woken: AtomicBool::new(false),
             wake: Box::new(wake),
         });
@@ -268,6 +337,16 @@ impl VideoEngine {
             .clone()
     }
 
+    /// 엔진 쪽 프레임 통계.
+    pub fn frame_stats(&self) -> EngineFrameStats {
+        *self.shared.stats.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 프레임 통계를 지운다(점검 스크립트가 측정을 새로 시작할 때).
+    pub fn reset_frame_stats(&self) {
+        *self.shared.stats.lock().unwrap_or_else(|e| e.into_inner()) = EngineFrameStats::default();
+    }
+
     /// 아직 가져가지 않은 최신 프레임.
     pub fn take_frame(&self) -> Option<VideoFrame> {
         self.shared
@@ -337,12 +416,44 @@ impl Drop for Apartment {
     }
 }
 
-/// 프레임을 옮겨 받을 텍스처 한 쌍(렌더 대상과 CPU 읽기용).
+/// CPU 읽기용 텍스처 하나와, 복사를 넣었으면 그 프레임 정보.
+struct Slot {
+    texture: ID3D11Texture2D,
+    pending: Option<Pending>,
+}
+
+/// GPU에 복사를 넣고 아직 꺼내지 않은 프레임.
+#[derive(Clone, Copy)]
+struct Pending {
+    /// 넣은 차례. 작을수록 먼저 넣었다.
+    order: u64,
+    rotation: u32,
+    queued_at: Instant,
+}
+
+/// 프레임을 옮겨 받을 렌더 대상과, 돌려 쓰는 CPU 읽기용 텍스처들.
 struct Targets {
     width: u32,
     height: u32,
     render: ID3D11Texture2D,
-    staging: ID3D11Texture2D,
+    slots: Vec<Slot>,
+}
+
+/// 매핑한 텍스처를 빽빽한 BGRA로 옮기며 알파를 255로 채운다. 행마다 복사와
+/// 알파 채우기를 함께 해 큰 프레임을 한 번만 훑는다.
+fn copy_rows(src: &[u8], pitch: usize, width: usize, height: usize) -> Vec<u8> {
+    let row = width * 4;
+    let mut out = vec![0u8; row * height];
+    if pitch < row || src.len() < pitch * height.saturating_sub(1) + row {
+        return out;
+    }
+    for (y, dst) in out.chunks_exact_mut(row).enumerate() {
+        dst.copy_from_slice(&src[y * pitch..y * pitch + row]);
+        for pixel in dst.as_chunks_mut::<4>().0 {
+            pixel[3] = 255;
+        }
+    }
+    out
 }
 
 struct Player {
@@ -353,12 +464,25 @@ struct Player {
     targets: Option<Targets>,
     /// 마지막으로 옮긴 프레임 시각. 같은 프레임을 다시 읽지 않는다.
     last_pts: Option<i64>,
+    /// 다음에 넣을 복사의 차례.
+    next_order: u64,
+    /// 마지막으로 UI에 넘긴 프레임의 차례와 시각.
+    last_delivered: Option<(u64, Instant)>,
     hint: (u32, u32),
     /// 메타데이터의 회전과 표시 크기(코어 탐색 결과).
     rotation: u32,
     probe_size: (u32, u32),
     frame_rate: f64,
     _manager: IMFDXGIDeviceManager,
+}
+
+/// `collect_frame`의 결과.
+#[derive(Default)]
+struct Collected {
+    frame: Option<VideoFrame>,
+    dropped: u64,
+    copy: Duration,
+    latency: Duration,
 }
 
 fn failed(context: &str, error: windows::core::Error) -> VideoError {
@@ -474,6 +598,8 @@ impl Player {
             context,
             targets: None,
             last_pts: None,
+            next_order: 0,
+            last_delivered: None,
             hint: (0, 0),
             rotation: probe.map_or(0, |p| p.rotation),
             probe_size: probe.map_or((0, 0), |p| (p.width, p.height)),
@@ -536,6 +662,7 @@ impl Player {
         {
             return Ok(());
         }
+        // 크기가 바뀌면 아직 꺼내지 않은 프레임도 버린다. 새 크기로 다시 옮긴다.
         self.targets = None;
         let mut desc = D3D11_TEXTURE2D_DESC {
             Width: width,
@@ -559,37 +686,47 @@ impl Player {
         desc.Usage = D3D11_USAGE_STAGING;
         desc.BindFlags = 0;
         desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
-        let mut staging = None;
-        // SAFETY: 위와 같다.
-        unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)) }
-            .map_err(|e| failed("Failed to create readback texture", e))?;
+        let mut slots = Vec::with_capacity(READBACK_SLOTS);
+        for _ in 0..READBACK_SLOTS {
+            let mut staging = None;
+            // SAFETY: 위와 같다.
+            unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)) }
+                .map_err(|e| failed("Failed to create readback texture", e))?;
+            slots.push(Slot {
+                texture: staging.ok_or_else(|| VideoError::Failed("No readback texture".into()))?,
+                pending: None,
+            });
+        }
         self.targets = Some(Targets {
             width,
             height,
             render: render.ok_or_else(|| VideoError::Failed("No frame texture".into()))?,
-            staging: staging.ok_or_else(|| VideoError::Failed("No readback texture".into()))?,
+            slots,
         });
         Ok(())
     }
 
-    /// 새 프레임이 있으면 읽어 온다.
-    fn grab_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+    /// 새 프레임이 있으면 렌더 대상으로 옮기고 빈 읽기 텍스처에 복사를 넣는다.
+    /// GPU를 기다리지 않는다. 빈 텍스처가 없으면 가장 오래된 프레임을 버린다.
+    /// 버린 프레임 수를 돌려준다.
+    fn queue_frame(&mut self) -> Result<u64, VideoError> {
         // SAFETY: 살아 있는 엔진에 묻는다. 새 프레임이 없어도 성공(S_FALSE)일 수 있어
         // 시각으로 구분한다.
         let Ok(pts) = (unsafe { self.engine.OnVideoStreamTick() }) else {
-            return Ok(None);
+            return Ok(0);
         };
         if self.last_pts == Some(pts) {
-            return Ok(None);
+            return Ok(0);
         }
         let Some(native) = self.native_display_size() else {
-            return Ok(None);
+            return Ok(0);
         };
         let rotation = self.pending_rotation(native);
         let (width, height) = output_size(native, self.hint, rotation);
         self.ensure_targets(width, height)?;
-        let Some(targets) = &self.targets else {
-            return Ok(None);
+        let order = self.next_order;
+        let Some(targets) = &mut self.targets else {
+            return Ok(0);
         };
         let rect = RECT {
             left: 0,
@@ -611,38 +748,126 @@ impl Player {
         .is_err()
         {
             // 탐색 직후처럼 아직 옮길 프레임이 없을 수 있다. 다음 틱에 다시 본다.
-            return Ok(None);
+            return Ok(0);
         }
         self.last_pts = Some(pts);
-        let mut bgra = vec![0u8; width as usize * height as usize * 4];
-        // SAFETY: 같은 크기의 두 텍스처 사이에서 복사하고, 매핑한 범위(행 간격 × 높이)
-        // 안에서만 읽은 뒤 바로 푼다.
+        self.next_order += 1;
+        let free = targets.slots.iter().position(|slot| slot.pending.is_none());
+        let (index, dropped) = match free {
+            Some(index) => (index, 0),
+            None => {
+                let oldest = targets
+                    .slots
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, slot)| slot.pending.map_or(u64::MAX, |p| p.order))
+                    .map_or(0, |(index, _)| index);
+                (oldest, 1)
+            }
+        };
+        let slot = &mut targets.slots[index];
+        // SAFETY: 같은 크기의 두 텍스처 사이에서 복사를 넣고, 바로 GPU에 보낸다.
+        // 결과는 `collect_frame`이 기다림 없이 매핑해 꺼낸다.
         unsafe {
-            self.context.CopyResource(&targets.staging, &targets.render);
+            self.context.CopyResource(&slot.texture, &targets.render);
+            self.context.Flush();
+        }
+        slot.pending = Some(Pending {
+            order,
+            rotation,
+            queued_at: Instant::now(),
+        });
+        Ok(dropped)
+    }
+
+    /// GPU 복사가 끝난 프레임 가운데 가장 새것을 기다림 없이 꺼낸다. 그보다
+    /// 먼저 넣은 프레임은 이미 늦었으므로 버린다. 아직 끝나지 않은 프레임은
+    /// 다음 틱에 다시 본다. 버린 프레임 수와 꺼낸 프레임, 복사 시간을 돌려준다.
+    fn collect_frame(&mut self) -> Result<Collected, VideoError> {
+        let mut collected = Collected::default();
+        let Some(targets) = &mut self.targets else {
+            return Ok(collected);
+        };
+        let (width, height) = (targets.width, targets.height);
+        let mut order: Vec<usize> = (0..targets.slots.len())
+            .filter(|&i| targets.slots[i].pending.is_some())
+            .collect();
+        // 새것부터 본다.
+        order.sort_by_key(|&i| {
+            std::cmp::Reverse(targets.slots[i].pending.map_or(0, |pending| pending.order))
+        });
+        let mut found: Option<(usize, Pending)> = None;
+        for index in order {
+            let slot = &mut targets.slots[index];
+            let Some(pending) = slot.pending else {
+                continue;
+            };
+            if let Some((_, newest)) = found {
+                // 더 새 프레임을 꺼냈으니 이 프레임은 늦었다.
+                if pending.order < newest.order {
+                    slot.pending = None;
+                    collected.dropped += 1;
+                }
+                continue;
+            }
             let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-            self.context
-                .Map(&targets.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
-                .map_err(|e| failed("Failed to read frame", e))?;
-            let row = width as usize * 4;
-            let pitch = mapped.RowPitch as usize;
-            if pitch >= row {
-                let src = mapped.pData as *const u8;
-                for y in 0..height as usize {
-                    let line = std::slice::from_raw_parts(src.add(y * pitch), row);
-                    bgra[y * row..(y + 1) * row].copy_from_slice(line);
+            // SAFETY: 살아 있는 읽기 텍스처를 기다림 없이 매핑한다. 성공했을 때만
+            // 매핑한 범위(행 간격 × 높이) 안에서 읽고 바로 푼다.
+            let result = unsafe {
+                self.context.Map(
+                    &slot.texture,
+                    0,
+                    D3D11_MAP_READ,
+                    D3D11_MAP_FLAG_DO_NOT_WAIT.0 as u32,
+                    Some(&mut mapped),
+                )
+            };
+            match result {
+                Ok(()) => {}
+                Err(error) if error.code() == WAS_STILL_DRAWING => continue,
+                Err(error) => {
+                    slot.pending = None;
+                    return Err(failed("Failed to read frame", error));
                 }
             }
-            self.context.Unmap(&targets.staging, 0);
+            let started = Instant::now();
+            let pitch = mapped.RowPitch as usize;
+            let len = pitch * (height as usize).saturating_sub(1) + width as usize * 4;
+            // SAFETY: 매핑이 성공했으므로 pData부터 행 간격 × (높이 − 1) + 한 행이
+            // 읽을 수 있는 범위다. Unmap 전까지만 쓴다.
+            let bgra = unsafe {
+                let src = std::slice::from_raw_parts(mapped.pData as *const u8, len);
+                let out = copy_rows(src, pitch, width as usize, height as usize);
+                self.context.Unmap(&slot.texture, 0);
+                out
+            };
+            collected.copy = started.elapsed();
+            collected.latency = pending.queued_at.elapsed();
+            slot.pending = None;
+            found = Some((index, pending));
+            collected.frame = Some(rotate_frame(
+                VideoFrame {
+                    width,
+                    height,
+                    bgra,
+                },
+                pending.rotation,
+            ));
         }
-        for pixel in bgra.as_chunks_mut::<4>().0 {
-            pixel[3] = 255;
+        // 꺼낸 프레임보다 먼저 넣었는데 아직 GPU가 끝내지 않은 프레임도 늦었다.
+        if let Some((_, newest)) = found {
+            for slot in &mut targets.slots {
+                if slot
+                    .pending
+                    .is_some_and(|pending| pending.order < newest.order)
+                {
+                    slot.pending = None;
+                    collected.dropped += 1;
+                }
+            }
+            self.last_delivered = Some((newest.order, Instant::now()));
         }
-        let frame = VideoFrame {
-            width,
-            height,
-            bgra,
-        };
-        Ok(Some(rotate_frame(frame, rotation)))
+        Ok(collected)
     }
 
     fn read_state(&self, state: &mut PlaybackState) {
@@ -1017,16 +1242,39 @@ fn run(
         if shutdown {
             break;
         }
-        let frame = match player.grab_frame() {
-            Ok(frame) => frame,
+        // 앞 틱에 넣은 복사를 먼저 꺼내고, 새 프레임의 복사를 넣는다. 넣은 복사는
+        // 다음 틱에 꺼낸다(4~16ms 늦지만 GPU를 기다리며 프레임을 놓치지 않는다).
+        let previous = player.last_delivered.map(|(_, at)| at);
+        let mut dropped = 0;
+        let collected = match player.collect_frame() {
+            Ok(collected) => collected,
             Err(error) => {
                 log::warn!("[video] frame failed: {error:?}");
-                None
+                Collected::default()
             }
         };
-        let got_frame = frame.is_some();
-        if let Some(frame) = frame {
-            *shared.frame.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
+        dropped += collected.dropped;
+        match player.queue_frame() {
+            Ok(count) => dropped += count,
+            Err(error) => log::warn!("[video] frame failed: {error:?}"),
+        }
+        let got_frame = collected.frame.is_some();
+        if let Some(frame) = collected.frame {
+            let replaced = shared
+                .frame
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .replace(frame)
+                .is_some();
+            dropped += u64::from(replaced);
+        }
+        if got_frame || dropped > 0 {
+            let mut stats = shared.stats.lock().unwrap_or_else(|e| e.into_inner());
+            stats.dropped += dropped;
+            if got_frame {
+                let interval = previous.map(|at| at.elapsed());
+                stats.record(interval, collected.copy, collected.latency);
+            }
         }
         let check_state =
             changed || got_frame || last_state_check.elapsed() >= Duration::from_millis(100);
@@ -1099,6 +1347,44 @@ mod tests {
         assert_eq!(back.bgra, vec![1, 1, 1, 1, 2, 2, 2, 2]);
         let flipped = rotate_frame(back, 180);
         assert_eq!(flipped.bgra, vec![2, 2, 2, 2, 1, 1, 1, 1]);
+    }
+
+    #[test]
+    fn rows_drop_the_pitch_padding_and_fill_alpha() {
+        // 2x2, 행 간격 12바이트(4바이트 덧붙임).
+        let src = [
+            1, 2, 3, 0, 4, 5, 6, 0, 9, 9, 9, 9, //
+            7, 8, 9, 0, 10, 11, 12, 0,
+        ];
+        assert_eq!(
+            copy_rows(&src, 12, 2, 2),
+            vec![1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255]
+        );
+        // 행 간격이 한 행보다 짧으면 읽지 않는다.
+        assert_eq!(copy_rows(&src, 4, 2, 2), vec![0; 16]);
+    }
+
+    #[test]
+    fn frame_stats_average_intervals_and_copies() {
+        let mut stats = EngineFrameStats::default();
+        stats.record(None, Duration::from_millis(2), Duration::from_millis(6));
+        stats.record(
+            Some(Duration::from_millis(40)),
+            Duration::from_millis(4),
+            Duration::from_millis(10),
+        );
+        stats.record(
+            Some(Duration::from_millis(20)),
+            Duration::from_millis(3),
+            Duration::from_millis(8),
+        );
+        assert_eq!(stats.delivered, 3);
+        assert_eq!(stats.intervals, 2);
+        assert!((stats.interval_avg_ms() - 30.0).abs() < 1e-6);
+        assert!((stats.interval_max_ms - 40.0).abs() < 1e-6);
+        assert!((stats.copy_avg_ms() - 3.0).abs() < 1e-6);
+        assert!((stats.latency_max_ms - 10.0).abs() < 1e-6);
+        assert_eq!(EngineFrameStats::default().interval_avg_ms(), 0.0);
     }
 
     #[test]

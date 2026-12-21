@@ -30,6 +30,8 @@ quick-xml = { version = "0.42", features = ["serialize"] }
 jxl-oxide = { version = "0.12", features = ["moxcms"] }
 # 자막 파일(SRT/VTT/SMI)의 BOM·CP949 판별. 이미 다른 의존성으로 lock에 있다.
 encoding_rs = "0.8"
+# 영상 안 자막(MKV)의 zlib 압축 블록. 이미 png 의존성으로 lock에 있다.
+flate2 = "1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
