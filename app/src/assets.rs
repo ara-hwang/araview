@@ -93,6 +93,8 @@ phosphor_icons! {
     CaretUp => "caret-up",
     ClosedCaptioning => "closed-captioning",
     Cloud => "cloud",
+    CornersIn => "corners-in",
+    CornersOut => "corners-out",
     DotsThree => "dots-three",
     FileArchive => "file-archive",
     FileImage => "file-image",
