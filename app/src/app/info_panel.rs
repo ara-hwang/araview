@@ -7,10 +7,10 @@ use araview_core::comic_info::ComicInfo;
 use araview_core::image_info::{Histogram, IccStatus, ImageDetails};
 use araview_core::ops;
 use araview_core::video::VideoProbe;
-use gpui_kit::component::description_list::{DescriptionItem, DescriptionList};
+use gpui_kit::component::description_list::{DescriptionItem, DescriptionList, DescriptionText};
 use gpui_kit::component::group_box::GroupBox;
 use gpui_kit::component::skeleton::Skeleton;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -481,26 +481,26 @@ impl AraView {
         };
         // 아카이브 엔트리의 시각은 추출 시각이라 의미가 없어 숨긴다.
         let show_times = self.archive.is_none();
-        let mut entries: Vec<(SharedString, String)> = vec![
-            (t("details.path"), path),
-            (t("details.size"), format_bytes(details.file_size)),
+        let mut entries: Vec<(SharedString, DescriptionText)> = vec![
+            (t("details.path"), path_value(&path)),
+            (t("details.size"), format_bytes(details.file_size).into()),
         ];
         if let Some(text) = dimensions {
-            entries.push((t("details.dimensions"), text));
+            entries.push((t("details.dimensions"), text.into()));
         }
         if let Some(at) = details.created_unix.filter(|_| show_times) {
-            entries.push((t("details.created"), format_unix(at)));
+            entries.push((t("details.created"), format_unix(at).into()));
         }
         if let Some(at) = details.modified_unix.filter(|_| show_times) {
-            entries.push((t("details.modified"), format_unix(at)));
+            entries.push((t("details.modified"), format_unix(at).into()));
         }
         // 동영상의 색·해상도·색상 프로파일은 포스터 그림의 값이라 보이지 않는다.
         if self.info_data.video.is_none() {
-            entries.push((t("details.color"), color));
+            entries.push((t("details.color"), color.into()));
             if let Some(text) = dpi {
-                entries.push((t("details.dpi"), text));
+                entries.push((t("details.dpi"), text.into()));
             }
-            entries.push((t("details.icc"), icc.to_string()));
+            entries.push((t("details.icc"), icc.to_string().into()));
         }
         section(t("details.title"), description_list(entries), cx)
     }
@@ -687,7 +687,7 @@ impl AraView {
 }
 
 /// 키-값 행 묶음을 `DescriptionList`로 묶는다. 테두리 없이 라벨 폭 96px, 한 열이다.
-fn description_list(entries: Vec<(SharedString, String)>) -> AnyElement {
+fn description_list<V: Into<DescriptionText>>(entries: Vec<(SharedString, V)>) -> AnyElement {
     DescriptionList::new()
         .bordered(false)
         .label_width(px(96.))
@@ -699,6 +699,37 @@ fn description_list(entries: Vec<(SharedString, String)>) -> AnyElement {
                 .map(|(label, value)| DescriptionItem::new(label).value(value)),
         )
         .into_any_element()
+}
+
+/// 경로 값. 줄바꿈이 구분자 뒤에서만 일어나게 조각마다 따로 놓는다. 그냥 글자로 두면
+/// 줄 나눔 규칙(UAX #14)이 `D:` 바로 뒤, 구분자 앞에서 끊어 드라이브 이름만 한 줄에 남는다.
+fn path_value(path: &str) -> DescriptionText {
+    v_flex()
+        .children(path.lines().map(|line| {
+            h_flex().flex_wrap().children(
+                path_segments(line)
+                    .into_iter()
+                    .map(|segment| div().min_w_0().child(segment)),
+            )
+        }))
+        .into_any_element()
+        .into()
+}
+
+/// 경로를 구분자(`\`, `/`) 뒤에서 자른 조각들. 구분자는 앞 조각 끝에 남는다.
+fn path_segments(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    for ch in line.chars() {
+        current.push(ch);
+        if ch == '\\' || ch == '/' {
+            out.push(std::mem::take(&mut current));
+        }
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
 }
 
 fn section(title: SharedString, body: impl IntoElement, cx: &App) -> AnyElement {
@@ -730,7 +761,21 @@ fn group_digits(value: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_frame_rate;
+    use super::{format_frame_rate, path_segments};
+
+    #[test]
+    fn path_segments_keep_separators_at_the_end() {
+        assert_eq!(
+            path_segments(r"D:\a\samples\exif-sample.jpg"),
+            [r"D:\", r"a\", r"samples\", "exif-sample.jpg"]
+        );
+        assert_eq!(
+            path_segments(r"\\server\share\"),
+            [r"\", r"\", r"server\", r"share\"]
+        );
+        assert_eq!(path_segments("a/b.zip"), ["a/", "b.zip"]);
+        assert!(path_segments("").is_empty());
+    }
 
     #[test]
     fn frame_rates_read_as_whole_or_trimmed_numbers() {

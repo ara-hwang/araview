@@ -163,6 +163,11 @@ fn command_label_key(id: &str) -> &'static str {
     }
 }
 
+/// 우클릭 메뉴가 창 가장자리에서 띄우는 여백(`ContextMenu`의 `snap_to_window_with_margin`과 같다).
+const CONTEXT_MENU_MARGIN: f32 = 8.0;
+/// 창이 아주 낮아도 우클릭 메뉴가 이만큼은 보이게 한다.
+const CONTEXT_MENU_MIN_HEIGHT: f32 = 200.0;
+
 impl AraView {
     /// 동작 ID를 실행한다. 단축키, 컨텍스트 메뉴, 명령 팔레트가 모두 여기로 온다.
     pub(super) fn run_action(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -388,7 +393,15 @@ impl AraView {
                 }),
             ));
         }
-        menu
+        // 메뉴의 기본 높이 상한은 창 높이의 절반이라, 항목이 많은 이 메뉴는 창 가운데에서
+        // 열면 아래가 잘린 채 스크롤해야 했다. 창 높이까지 쓰게 하면 메뉴가 창 안으로
+        // 올라와(`snap_to_window_with_margin`) 창이 충분히 크면 한 번에 다 보인다.
+        let available = window.viewport_size().height - px(CONTEXT_MENU_MARGIN * 2.0);
+        menu.max_h(if available > px(CONTEXT_MENU_MIN_HEIGHT) {
+            available
+        } else {
+            px(CONTEXT_MENU_MIN_HEIGHT)
+        })
     }
 
     /// 이미지 표시 방식을 바꾼다(SPEC §18). 설정 패널의 같은 항목과 같은 값을 저장한다.

@@ -432,6 +432,25 @@ fn snap_to_device_pixels(bounds: Bounds<Pixels>, scale: f32) -> Bounds<Pixels> {
     )
 }
 
+/// 웹툰의 현재 페이지. 이동으로 고른 페이지(`pinned`)가 화면에 있으면 그 페이지,
+/// 아니면 화면 가운데(`middle`)에 걸친 첫 페이지다. `visible`은 화면에 걸친 페이지와
+/// 그 아래 끝(읽기 영역 기준)이다.
+fn webtoon_current(
+    visible: &[(usize, f32)],
+    pinned: Option<usize>,
+    middle: f32,
+    anchor: usize,
+) -> usize {
+    if let Some(pin) = pinned.filter(|pin| visible.iter().any(|(index, _)| index == pin)) {
+        return pin;
+    }
+    visible
+        .iter()
+        .find(|(_, bottom)| *bottom >= middle)
+        .map(|(index, _)| *index)
+        .unwrap_or(anchor)
+}
+
 fn rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
     Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
 }
@@ -1330,6 +1349,8 @@ impl AraView {
         if dy == 0.0 || self.list.is_empty() {
             return;
         }
+        // 사용자가 스크롤하면 다시 화면 가운데 페이지가 현재 페이지가 된다.
+        self.wt_pinned = None;
         self.wt_offset += dy;
         self.webtoon_normalize();
         if dy > 0.0 {
@@ -1392,13 +1413,19 @@ impl AraView {
         let protect: HashSet<usize> = self.shown.iter().copied().collect();
         self.evict_except(&keep, &protect, window, cx);
 
-        let middle = px(viewport_h / 2.0);
-        let center = self
-            .webtoon_rects()
-            .into_iter()
-            .find(|(_, bounds)| bounds.bottom() >= middle)
-            .map(|(index, _)| index)
-            .unwrap_or(self.wt_anchor);
+        let rects = self.webtoon_rects();
+        let visible: Vec<(usize, f32)> = rects
+            .iter()
+            .map(|(index, bounds)| (*index, f32::from(bounds.bottom())))
+            .collect();
+        // 이동으로 고른 페이지가 화면에서 사라졌으면(창 크기 변경 등) 고정을 푼다.
+        if self
+            .wt_pinned
+            .is_some_and(|pin| !visible.iter().any(|(index, _)| *index == pin))
+        {
+            self.wt_pinned = None;
+        }
+        let center = webtoon_current(&visible, self.wt_pinned, viewport_h / 2.0, self.wt_anchor);
         let changed = center != self.index || self.nav.is_pending();
         self.index = center;
         self.shown = vec![center];
@@ -2190,9 +2217,26 @@ impl AraView {
 mod tests {
     use super::{
         AnimPlayback, Fit, OVERLAY_HIDE_AFTER, TileGrid, format_frame_counter, overlay_visible,
-        rect, snap_to_device_pixels, zoom_step,
+        rect, snap_to_device_pixels, webtoon_current, zoom_step,
     };
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn webtoon_current_keeps_the_page_navigation_chose() {
+        // 짧은 동영상 포스터(25) 뒤로 작은 그림이 이어져 화면 가운데(300)에는 28이 걸린다.
+        let visible = [
+            (25, 180.0),
+            (26, 228.0),
+            (27, 292.0),
+            (28, 356.0),
+            (29, 900.0),
+        ];
+        assert_eq!(webtoon_current(&visible, None, 300.0, 25), 28);
+        assert_eq!(webtoon_current(&visible, Some(25), 300.0, 25), 25);
+        // 고른 페이지가 화면에 없으면 가운데 규칙으로 돌아간다.
+        assert_eq!(webtoon_current(&visible, Some(3), 300.0, 25), 28);
+        assert_eq!(webtoon_current(&[], Some(3), 300.0, 7), 7);
+    }
 
     type WebtoonZoomCase = (Option<(u32, u32)>, bool, f32, f32, f32);
 

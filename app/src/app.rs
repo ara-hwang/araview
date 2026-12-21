@@ -194,6 +194,10 @@ pub struct AraView {
     /// 웹툰 스크롤 위치: 화면 맨 위에 걸친 페이지와 그 안에서 내려간 거리.
     wt_anchor: usize,
     wt_offset: f32,
+    /// 이동(`go_to`)으로 고른 페이지. 사용자가 스크롤하기 전까지는 화면 가운데가 아니라
+    /// 이 페이지를 현재 페이지로 둔다. 짧은 페이지(동영상 포스터, 작은 그림)로 이동하면
+    /// 가운데에 다음 페이지들이 걸려 현재 페이지가 엉뚱하게 넘어가던 문제를 막는다.
+    wt_pinned: Option<usize>,
     /// 부드러운 스크롤이 아직 반영하지 못한 남은 거리와 프레임 예약 상태.
     wt_glide: Glide,
     wt_zoom: f32,
@@ -349,6 +353,7 @@ impl AraView {
             frame_stats: FrameStats::default(),
             wt_anchor: 0,
             wt_offset: 0.0,
+            wt_pinned: None,
             wt_glide: Glide::default(),
             wt_zoom: 1.0,
             wt_fit_width: false,

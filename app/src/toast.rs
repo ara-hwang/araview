@@ -101,6 +101,64 @@ pub(crate) fn push_timed_notification(
     .detach();
 }
 
+/// 상황이 바뀌면 곧바로 거둬야 하는 토스트. 같은 키의 토스트는 하나만 남는다.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ToastKey {
+    /// 독과 상태 표시줄을 숨겼다는 안내. 다시 보이면 닫는다.
+    DockHidden,
+}
+
+struct KeyedToast;
+
+/// 키마다 마지막으로 띄운 토스트의 세대. 시간이 다 된 예전 토스트의 타이머가
+/// 그 사이 다시 띄운 토스트를 닫지 않게 한다.
+static KEYED_GENERATION: [AtomicUsize; 1] = [AtomicUsize::new(0)];
+
+impl ToastKey {
+    fn slot(self) -> usize {
+        match self {
+            ToastKey::DockHidden => 0,
+        }
+    }
+}
+
+/// `key`의 토스트를 띄운다. 같은 키로 떠 있던 토스트는 바꿔 놓는다.
+/// 다이얼로그가 열려 있으면 일반 토스트처럼 경고창으로 보인다.
+pub(crate) fn toast_keyed(window: &mut Window, key: ToastKey, toast: Toast, cx: &mut App) {
+    if window.has_active_dialog(cx) {
+        window.toast(toast, cx);
+        return;
+    }
+    let slot = key.slot();
+    let generation = KEYED_GENERATION[slot].fetch_add(1, Ordering::Relaxed) + 1;
+    window.remove_notification1::<KeyedToast>(slot, cx);
+    window.push_notification(
+        toast.notification().id1::<KeyedToast>(slot).autohide(false),
+        cx,
+    );
+    let window_handle = window.window_handle();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(TOAST_DURATION).await;
+        if KEYED_GENERATION[slot].load(Ordering::Relaxed) != generation {
+            return;
+        }
+        let result = window_handle.update(cx, |_, window, cx| {
+            window.remove_notification1::<KeyedToast>(slot, cx);
+        });
+        if let Err(error) = result {
+            log::debug!("[toast] window closed before timeout: {error}");
+        }
+    })
+    .detach();
+}
+
+/// `key`의 토스트가 떠 있으면 바로 닫는다.
+pub(crate) fn dismiss_keyed(window: &mut Window, key: ToastKey, cx: &mut App) {
+    let slot = key.slot();
+    KEYED_GENERATION[slot].fetch_add(1, Ordering::Relaxed);
+    window.remove_notification1::<KeyedToast>(slot, cx);
+}
+
 pub trait WindowToast {
     fn toast(&mut self, toast: Toast, cx: &mut App);
 }
