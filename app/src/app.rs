@@ -867,7 +867,7 @@ impl AraView {
         Button::new(id)
             .ghost()
             .icon(icon)
-            .tooltip(t(tooltip_key))
+            .tooltip(shortcut_tooltip(tooltip_key, action, cx))
             .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
     }
 
@@ -951,7 +951,7 @@ impl AraView {
                             Button::new("home")
                                 .ghost()
                                 .icon(Ph::House)
-                                .tooltip(t("header.home"))
+                                .tooltip(shortcut_tooltip("header.home", "closeImage", cx))
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.close_image(window, cx)),
                                 ),
@@ -960,7 +960,7 @@ impl AraView {
                             Button::new("open")
                                 .ghost()
                                 .icon(Ph::FolderOpen)
-                                .tooltip(t("header.open"))
+                                .tooltip(shortcut_tooltip("header.open", "openFile", cx))
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.prompt_open(window, cx)),
                                 ),
@@ -1497,6 +1497,16 @@ fn peek_at_edge(distance: f32, open: bool, trigger: f32, keep: f32) -> bool {
 
 /// 읽는 동안 도크와 상태바를 그릴지. 완전 숨김(`dockHidden`)은 자동 숨김의 가장자리
 /// 호버보다 우선한다(SPEC §3.2).
+/// 툴팁 문구에 `action`의 현재 단축키를 붙인다(`썸네일 그리드 (G)`). 단축키가
+/// 있는 동작을 실행하는 버튼은 모두 이 툴팁을 쓴다(SPEC §14.1).
+fn shortcut_tooltip(label_key: &str, action: &str, cx: &App) -> SharedString {
+    keys::tooltip_with_shortcut(
+        t(label_key),
+        &SettingsStore::global(cx).settings.shortcuts,
+        action,
+    )
+}
+
 fn show_bottom_chrome(reading: bool, auto_hidden: bool, dock_hidden: bool, peek: bool) -> bool {
     reading && !dock_hidden && (!auto_hidden || peek)
 }
