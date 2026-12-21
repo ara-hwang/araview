@@ -10,6 +10,8 @@ use super::{Instance, MAX_MESSAGE};
 
 mod ocr;
 pub use ocr::SystemOcr;
+mod video;
+pub use video::{AudioTrack, PlaybackState, VideoEngine, VideoError, VideoFrame, VideoOptions};
 
 use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};

@@ -54,6 +54,18 @@ pub const ACTION_LABELS: &[(&str, &str)] = &[
     ("toggleGifPlayback", "menu.gifPlayPause"),
     ("gifPrevFrame", "menu.gifPrevFrame"),
     ("gifNextFrame", "menu.gifNextFrame"),
+    ("videoSeekBack", "menu.videoSeekBack"),
+    ("videoSeekForward", "menu.videoSeekForward"),
+    ("videoVolumeUp", "menu.videoVolumeUp"),
+    ("videoVolumeDown", "menu.videoVolumeDown"),
+    ("videoToggleMute", "menu.videoToggleMute"),
+    ("videoSpeedDown", "menu.videoSpeedDown"),
+    ("videoSpeedUp", "menu.videoSpeedUp"),
+    ("videoSpeedReset", "menu.videoSpeedReset"),
+    ("videoToggleLoop", "menu.videoToggleLoop"),
+    ("videoToggleSubtitles", "menu.videoToggleSubtitles"),
+    ("videoSubtitleDelayMinus", "menu.videoSubtitleDelayMinus"),
+    ("videoSubtitleDelayPlus", "menu.videoSubtitleDelayPlus"),
 ];
 
 pub fn label_key(action: &str) -> Option<&'static str> {

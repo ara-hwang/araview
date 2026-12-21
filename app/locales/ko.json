@@ -309,6 +309,12 @@
       "applyAll": "지원 형식 모두 적용",
       "dllMissing": "썸네일 DLL이 없습니다. 설치본에서는 함께 제공되고, 개발 환경에서는 cargo build -p araview-thumb으로 만드세요.",
       "note": "적용한 뒤에는 탐색기를 다시 시작하거나 썸네일 캐시를 지워야 반영될 수 있습니다."
+    },
+    "video": {
+      "title": "동영상",
+      "autoplay": "열면 바로 재생",
+      "loop": "반복 재생",
+      "subtitles": "같은 이름의 자막 파일 자동으로 켜기"
     }
   },
   "home": {
@@ -356,6 +362,31 @@
       "empty": "표시할 이미지가 없습니다",
       "noResults": "일치하는 파일이 없습니다",
       "failed": "읽기 실패"
+    },
+    "video": {
+      "play": "재생",
+      "pause": "일시정지",
+      "replay": "처음부터 다시 재생",
+      "mute": "음소거",
+      "unmute": "음소거 해제",
+      "volume": "음량",
+      "speed": "재생 속도",
+      "speedValue": "{{rate}}배",
+      "loopOn": "반복 재생 끄기",
+      "loopOff": "반복 재생 켜기",
+      "subtitles": "자막",
+      "subtitlesOff": "자막 끄기",
+      "subtitleOpen": "자막 파일 열기…",
+      "subtitleNone": "같은 이름의 자막 파일이 없습니다",
+      "subtitleDelay": "싱크 {{offset}}초",
+      "subtitleDelayReset": "싱크 원래대로",
+      "audioTrack": "소리 트랙",
+      "track": "트랙 {{index}}",
+      "fullscreen": "전체화면 토글",
+      "seek": "재생 위치",
+      "loading": "동영상 불러오는 중",
+      "unsupported": "이 동영상을 재생할 수 없습니다. Windows에 이 형식의 코덱(비디오 확장)이 설치되어 있지 않을 수 있습니다.",
+      "failed": "동영상을 재생하지 못했습니다."
     }
   },
   "exif": {
@@ -464,11 +495,11 @@
     "toggleExif": "EXIF 패널 토글",
     "toggleGrid": "썸네일 그리드 토글",
     "toggleDock": "이미지 목록 도크 토글",
-    "gifPlayPause": "애니메이션 재생/일시정지",
+    "gifPlayPause": "재생/일시정지",
     "gifPlay": "재생",
     "gifPause": "일시정지",
-    "gifPrevFrame": "이전 애니메이션 프레임",
-    "gifNextFrame": "다음 애니메이션 프레임",
+    "gifPrevFrame": "이전 프레임",
+    "gifNextFrame": "다음 프레임",
     "toggleFullscreen": "전체화면 토글",
     "toggleAlwaysOnTop": "맨 위에 두기 토글",
     "copyImage": "이미지 복사",
@@ -486,7 +517,23 @@
     "ocrHighlight": "글자 인식 강조 표시/해제",
     "toggleCover": "현재 페이지 표지 지정/해제",
     "setCover": "이 페이지를 표지로 지정",
-    "unsetCover": "표지 지정 해제"
+    "unsetCover": "표지 지정 해제",
+    "videoSeekBack": "5초 뒤로",
+    "videoSeekForward": "5초 앞으로",
+    "videoVolumeUp": "음량 올리기",
+    "videoVolumeDown": "음량 내리기",
+    "videoToggleMute": "음소거 켜기/끄기",
+    "videoSpeedDown": "재생 속도 느리게",
+    "videoSpeedUp": "재생 속도 빠르게",
+    "videoSpeedReset": "재생 속도 원래대로",
+    "videoToggleLoop": "반복 재생 켜기/끄기",
+    "videoToggleSubtitles": "자막 켜기/끄기",
+    "videoSubtitleDelayMinus": "자막 0.1초 빠르게",
+    "videoSubtitleDelayPlus": "자막 0.1초 늦게",
+    "video": "동영상",
+    "videoSpeed": "재생 속도",
+    "videoSubtitles": "자막",
+    "videoAudioTrack": "소리 트랙"
   },
   "palette": {
     "title": "명령 팔레트",
@@ -616,6 +663,19 @@
       "set": "표지로 지정했습니다",
       "unset": "표지 지정을 해제했습니다",
       "fail": "표지 지정을 저장하지 못했습니다"
+    },
+    "video": {
+      "speed": "재생 속도 {{rate}}배",
+      "volume": "음량 {{percent}}%",
+      "muted": "음소거",
+      "loopOn": "반복 재생 켜짐",
+      "loopOff": "반복 재생 꺼짐",
+      "subtitlesOn": "자막 켜짐: {{name}}",
+      "subtitlesOff": "자막 꺼짐",
+      "subtitlesMissing": "자막 파일이 없습니다",
+      "subtitleDelay": "자막 싱크 {{offset}}초",
+      "subtitleFail": "자막을 읽지 못했습니다",
+      "copyFrame": "현재 프레임을 복사했습니다"
     }
   },
   "confirm": {
@@ -635,7 +695,10 @@
     }
   },
   "picker": {
-    "images": "이미지"
+    "supported": "지원하는 파일",
+    "images": "이미지",
+    "videos": "동영상",
+    "subtitles": "자막"
   },
   "ext": {
     "png": "PNG 이미지",

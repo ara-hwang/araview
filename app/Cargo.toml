@@ -20,7 +20,7 @@ gpui-kit = "1.0"
 gpui-devtools = { version = "0.8", optional = true }
 araview-core = { path = "../crates/araview-core" }
 anyhow = "1"
-image = { version = "0.25", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png"] }
 half = "2"
 log = "0.4"
 env_logger = "0.11"
@@ -34,20 +34,33 @@ rust-embed = { version = "8", features = ["debug-embed"] }
 rfd = { version = "0.18", default-features = false }
 minisign-verify = "0.3"
 base64 = "0.23"
+# 동영상 엔진이 UI를 깨우는 채널. GPUI가 이미 쓰는 크레이트다.
+futures = "0.3"
 tempfile = "3"
 
 # HDR 출력에서 스왑체인 경로를 고르려고 직접 의존한다(루트 Cargo.toml의 포크 patch).
 [target.'cfg(windows)'.dependencies]
 gpui_renderer_d3d11 = "0.3"
 # 글자 인식(OCR)에 쓰는 WinRT 바인딩. GPUI Windows 백엔드와 같은 버전을 써서 중복을 피한다.
+# 동영상 재생(Media Foundation Media Engine, D3D11 프레임 서버)도 같은 바인딩을 쓴다.
 windows = { version = "0.101", features = [
     "Foundation_Collections",
     "Globalization",
     "Graphics_Imaging",
     "Media_Ocr",
     "Storage_Streams",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
     "Win32_System_WinRT",
 ] }
+# `#[implement]`(Media Engine 알림 콜백)이 이 이름으로 크레이트를 찾는다.
+windows-core = "0.101"
 
 [dev-dependencies]
 # 결정적 executor와 TestAppContext는 테스트 빌드에만 켠다.

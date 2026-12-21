@@ -747,6 +747,40 @@ impl SettingsPanel {
                 })
                 .collect::<Vec<_>>(),
             )
+            .child(heading(t("settings.video.title")))
+            .children(
+                [
+                    (
+                        "video-autoplay",
+                        "settings.video.autoplay",
+                        s.video_autoplay,
+                        (|settings, value| settings.video_autoplay = value)
+                            as fn(&mut Settings, bool),
+                    ),
+                    (
+                        "video-loop",
+                        "settings.video.loop",
+                        s.video_loop,
+                        |settings, value| settings.video_loop = value,
+                    ),
+                    (
+                        "video-subtitles",
+                        "settings.video.subtitles",
+                        s.video_subtitles,
+                        |settings, value| settings.video_subtitles = value,
+                    ),
+                ]
+                .into_iter()
+                .map(|(id, key, checked, set)| {
+                    setting_row(
+                        t(key),
+                        None,
+                        self.toggle(id, checked, set, Effect::Redraw, cx),
+                        cx,
+                    )
+                })
+                .collect::<Vec<_>>(),
+            )
             .child(heading(t("settings.reading.title")))
             .children(
                 [

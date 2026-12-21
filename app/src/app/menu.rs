@@ -15,6 +15,7 @@ use araview_core::ops;
 use super::AraView;
 use super::ocr::OcrOutcome;
 use super::settings_panel::Effect;
+use super::video::{SEEK_STEP, SUBTITLE_DELAY_STEP};
 use super::viewport::WT_KEY_SCROLL;
 use crate::dialog::{BackdropClick, centered, watch_backdrop_click};
 use crate::geometry::{PAN_STEP, ZOOM_STEP};
@@ -86,6 +87,18 @@ const PALETTE_GROUPS: &[(&str, &[&str])] = &[
             "toggleGifPlayback",
             "gifPrevFrame",
             "gifNextFrame",
+            "videoSeekBack",
+            "videoSeekForward",
+            "videoVolumeUp",
+            "videoVolumeDown",
+            "videoToggleMute",
+            "videoSpeedDown",
+            "videoSpeedUp",
+            "videoSpeedReset",
+            "videoToggleLoop",
+            "videoToggleSubtitles",
+            "videoSubtitleDelayMinus",
+            "videoSubtitleDelayPlus",
         ],
     ),
     (
@@ -119,6 +132,26 @@ fn single_view_only(id: &str) -> bool {
     SINGLE_VIEW_COMMANDS.contains(&id)
 }
 
+/// 동영상에는 쓰지 않는 명령. 프레임은 회전·반전하지 않고, 글자 인식은 포스터가
+/// 아니라 움직이는 화면이라 의미가 없다(SPEC §7.6).
+const NOT_FOR_VIDEO: &[&str] = &[
+    "rotateCW",
+    "rotateCCW",
+    "flipH",
+    "flipV",
+    "ocr",
+    "ocrHighlight",
+];
+
+fn not_for_video(id: &str) -> bool {
+    NOT_FOR_VIDEO.contains(&id)
+}
+
+/// 재생 중인 동영상이 있어야 하는 명령.
+fn video_only(id: &str) -> bool {
+    id.starts_with("video")
+}
+
 fn command_label_key(id: &str) -> &'static str {
     match id {
         OPEN_SETTINGS => "palette.settings",
@@ -135,6 +168,9 @@ impl AraView {
         // 키보드·버튼 조작이면 숨겨진 재생 컨트롤을 다시 보여 준다.
         self.bump_overlay();
         if single_view_only(id) && self.view_mode(cx).is_dual() {
+            return;
+        }
+        if not_for_video(id) && self.showing_video() {
             return;
         }
         let webtoon = self.view_mode(cx) == ViewMode::Webtoon;
@@ -182,9 +218,26 @@ impl AraView {
             "ocrHighlight" => self.toggle_text_highlight(window, cx),
             "togglePalette" => self.open_palette(window, cx),
             "toggleGrid" => self.toggle_grid(window, cx),
+            "toggleGifPlayback" if self.video_active() => self.toggle_video_playback(cx),
+            "gifPrevFrame" if self.video_active() => self.step_video_frame(false, cx),
+            "gifNextFrame" if self.video_active() => self.step_video_frame(true, cx),
             "toggleGifPlayback" => self.toggle_playback(cx),
             "gifPrevFrame" => self.step_frame(-1, cx),
             "gifNextFrame" => self.step_frame(1, cx),
+            "videoSeekBack" => self.seek_video_by(-SEEK_STEP, cx),
+            "videoSeekForward" => self.seek_video_by(SEEK_STEP, cx),
+            "videoVolumeUp" => self.change_video_volume(true, window, cx),
+            "videoVolumeDown" => self.change_video_volume(false, window, cx),
+            "videoToggleMute" => self.toggle_video_mute(window, cx),
+            "videoSpeedDown" => self.step_video_rate(Some(false), window, cx),
+            "videoSpeedUp" => self.step_video_rate(Some(true), window, cx),
+            "videoSpeedReset" => self.step_video_rate(None, window, cx),
+            "videoToggleLoop" => self.toggle_video_loop(window, cx),
+            "videoToggleSubtitles" => self.toggle_video_subtitles(window, cx),
+            "videoSubtitleDelayMinus" => {
+                self.shift_video_subtitles(-SUBTITLE_DELAY_STEP, window, cx)
+            }
+            "videoSubtitleDelayPlus" => self.shift_video_subtitles(SUBTITLE_DELAY_STEP, window, cx),
             OPEN_SETTINGS => self.open_settings(window, cx),
             CHECK_UPDATES => self.check_updates(window, cx),
             TOGGLE_DOCK => {
@@ -216,7 +269,11 @@ impl AraView {
             }
             "navigatePrev" | "navigateNext" | "jumpPrev10" | "jumpNext10" | "jumpFirst"
             | "jumpLast" | "toggleGrid" | TOGGLE_DOCK => self.list.len() > 1,
-            "toggleGifPlayback" | "gifPrevFrame" | "gifNextFrame" => self.has_animation(cx),
+            "toggleGifPlayback" | "gifPrevFrame" | "gifNextFrame" => {
+                self.has_animation(cx) || self.video_active()
+            }
+            id if video_only(id) => self.video_active(),
+            id if not_for_video(id) && self.showing_video() => false,
             TOGGLE_COVER => has_image && self.archive.is_some(),
             id if single_view_only(id) => has_image && !self.view_mode(cx).is_dual(),
             _ => has_image,
@@ -231,9 +288,11 @@ impl AraView {
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let dual = view.read(cx).view_mode(cx).is_dual();
+        let video = view.read(cx).showing_video();
+        let playing_video = view.read(cx).video_active();
         let item = |id: &'static str, window: &mut Window| {
             PopupMenuItem::new(t(command_label_key(id)))
-                .disabled(dual && single_view_only(id))
+                .disabled((dual && single_view_only(id)) || (video && not_for_video(id)))
                 .on_click(window.listener_for(view, move |this, _, window, cx| {
                     this.run_action(id, window, cx)
                 }))
@@ -241,7 +300,16 @@ impl AraView {
         let mut menu = menu
             .item(item("openFile", window))
             .item(item("closeImage", window))
-            .separator()
+            .separator();
+        if playing_video {
+            menu = menu
+                .item(item("toggleGifPlayback", window))
+                .item(item("videoToggleMute", window))
+                .item(item("videoToggleLoop", window))
+                .item(item("videoToggleSubtitles", window))
+                .separator();
+        }
+        let mut menu = menu
             .item(item("zoomIn", window))
             .item(item("zoomOut", window))
             .item(item("resetView", window))

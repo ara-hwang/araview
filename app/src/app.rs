@@ -18,6 +18,7 @@ pub mod system;
 mod thumbnail_cache;
 mod thumbnail_state;
 mod update;
+mod video;
 mod viewport;
 
 use std::cell::Cell;
@@ -179,6 +180,8 @@ pub struct AraView {
     anim_timeline: Option<viewport::AnimTimeline>,
     /// 마지막 마우스·키보드 조작 시각. 재생 중 하단 컨트롤 자동 숨김에 쓴다.
     overlay_active: Instant,
+    /// 단일 보기에 올라온 동영상의 재생 세션(SPEC §7.6).
+    video: Option<video::VideoSession>,
 
     pixel_view: Option<viewport::PixelView>,
     /// 창의 기기 배율. 그림 사각형을 기기 픽셀에 맞출 때 쓴다(§18). 렌더마다 갱신한다.
@@ -338,6 +341,7 @@ impl AraView {
             anim: viewport::AnimPlayback::default(),
             anim_timeline: None,
             overlay_active: Instant::now(),
+            video: None,
 
             pixel_view: None,
             device_scale: 1.0,
@@ -419,11 +423,13 @@ impl AraView {
     /// 이미지 필터가 걸린 파일 선택 창을 연다. GPUI의 경로 선택 창에는 형식 필터가
     /// 없어 네이티브 대화상자를 직접 쓴다.
     fn prompt_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let images = araview_core::image::SUPPORTED_EXTENSIONS;
+        let videos = araview_core::video::VIDEO_EXTENSIONS;
+        let all: Vec<&str> = images.iter().chain(videos).copied().collect();
         let dialog = rfd::AsyncFileDialog::new()
-            .add_filter(
-                t("picker.images").to_string(),
-                araview_core::image::SUPPORTED_EXTENSIONS,
-            )
+            .add_filter(t("picker.supported").to_string(), &all)
+            .add_filter(t("picker.images").to_string(), images)
+            .add_filter(t("picker.videos").to_string(), videos)
             .set_parent(&*window)
             .pick_file();
         cx.spawn_in(window, async move |this, cx| {
@@ -530,6 +536,10 @@ impl AraView {
         if let Some(text) = self.ocr_selected_text() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
             window.toast(Toast::success(t("toast.ocr.selectionCopied")), cx);
+            return;
+        }
+        // 동영상은 지금 보이는 프레임을 복사한다(포스터가 아니라).
+        if self.copy_video_frame(window, cx) {
             return;
         }
         let Some(info) = &self.info else {
@@ -873,6 +883,8 @@ impl AraView {
         let has_image = self.picture.is_some();
         let mode = self.view_mode(cx);
         let single = mode == ViewMode::Single;
+        // 동영상 프레임은 회전·반전하지 않는다(SPEC §7.6).
+        let transformable = single && !self.showing_video();
         let width = f32::from(window.viewport_size().width);
         let extra_labels = width >= HEADER_EXTRA_LABELS_MIN_WIDTH;
         // Below the compact toolbar's natural width, hide secondary groups in order;
@@ -1092,7 +1104,7 @@ impl AraView {
                                         "rotateCCW",
                                         cx,
                                     )
-                                    .disabled(!single)
+                                    .disabled(!transformable)
                                     .when(extra_labels, |button| {
                                         button.label(t("header.rotateCcw"))
                                     }),
@@ -1105,7 +1117,7 @@ impl AraView {
                                         "rotateCW",
                                         cx,
                                     )
-                                    .disabled(!single)
+                                    .disabled(!transformable)
                                     .when(extra_labels, |button| {
                                         button.label(t("header.rotateCw"))
                                     }),
@@ -1118,7 +1130,7 @@ impl AraView {
                                         "flipH",
                                         cx,
                                     )
-                                    .disabled(!single)
+                                    .disabled(!transformable)
                                     .when(extra_labels, |button| button.label(t("header.flipH")))
                                     .selected(self.orientation.flip_h),
                                 )
@@ -1130,7 +1142,7 @@ impl AraView {
                                         "flipV",
                                         cx,
                                     )
-                                    .disabled(!single)
+                                    .disabled(!transformable)
                                     .when(extra_labels, |button| button.label(t("header.flipV")))
                                     .selected(self.orientation.flip_v),
                                 ),
@@ -1148,6 +1160,7 @@ impl AraView {
                                         "ocrHighlight",
                                         cx,
                                     )
+                                    .disabled(self.showing_video())
                                     .selected(self.ocr_visible()),
                                 )
                             }),

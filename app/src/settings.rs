@@ -384,6 +384,18 @@ pub const DEFAULT_SHORTCUTS: &[(&str, &str)] = &[
     ("toggleGifPlayback", "Space"),
     ("gifPrevFrame", ","),
     ("gifNextFrame", "."),
+    ("videoSeekBack", "Shift+ArrowLeft"),
+    ("videoSeekForward", "Shift+ArrowRight"),
+    ("videoVolumeUp", "Shift+ArrowUp"),
+    ("videoVolumeDown", "Shift+ArrowDown"),
+    ("videoToggleMute", "M"),
+    ("videoSpeedDown", "["),
+    ("videoSpeedUp", "]"),
+    ("videoSpeedReset", "Backspace"),
+    ("videoToggleLoop", "L"),
+    ("videoToggleSubtitles", "C"),
+    ("videoSubtitleDelayMinus", "Alt+["),
+    ("videoSubtitleDelayPlus", "Alt+]"),
 ];
 
 pub type ShortcutMap = BTreeMap<String, String>;
@@ -463,6 +475,15 @@ pub struct Settings {
     pub shortcuts: ShortcutMap,
     pub wheel: WheelMap,
     pub mouse: MouseMap,
+    /// 동영상을 열면 바로 재생한다(SPEC §7.6).
+    pub video_autoplay: bool,
+    /// 동영상 음량(0~1). 재생 중 바꾸면 기억한다.
+    pub video_volume: f32,
+    pub video_muted: bool,
+    /// 동영상을 끝에서 처음으로 이어 반복한다.
+    pub video_loop: bool,
+    /// 동영상과 같은 이름의 자막 파일을 자동으로 켠다.
+    pub video_subtitles: bool,
 }
 
 impl Default for Settings {
@@ -507,6 +528,11 @@ impl Default for Settings {
             shortcuts: default_shortcuts(),
             wheel: WheelMap::default(),
             mouse: MouseMap::default(),
+            video_autoplay: true,
+            video_volume: 1.0,
+            video_muted: false,
+            video_loop: false,
+            video_subtitles: true,
         }
     }
 }
@@ -530,6 +556,11 @@ impl Settings {
         if !matches!(self.mouse.left_drag, MouseAction::Pan | MouseAction::None) {
             self.mouse.left_drag = MouseAction::Pan;
         }
+        self.video_volume = if self.video_volume.is_finite() {
+            self.video_volume.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         self
     }
 }

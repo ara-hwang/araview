@@ -483,6 +483,7 @@ impl AraView {
             .collect();
         pictures.extend(self.oriented.take());
         pictures.extend(self.picture.take());
+        self.close_video(window, cx);
         for picture in pictures {
             for image in picture.release_images() {
                 cx.drop_image(image, Some(window));
@@ -492,6 +493,7 @@ impl AraView {
 
     /// 페이지 캐시와 표시 상태를 비우고 텍스처를 아틀라스에서 내린다.
     pub(super) fn clear_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_video(window, cx);
         self.list_gen += 1;
         self.thumb_queue.reset(self.list_gen);
         self.thumb_cache
