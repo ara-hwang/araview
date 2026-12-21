@@ -244,6 +244,66 @@ fn format_frame_counter(current: u64, total: u64) -> String {
     }
 }
 
+/// 재생 컨트롤 패널의 바탕 불투명도. 애니메이션과 동영상이 같은 값을 쓴다.
+const PLAYBACK_PANEL_OPACITY: f32 = 0.85;
+
+/// 재생 컨트롤 패널의 바탕. 애니메이션과 동영상 패널이 같은 모양·간격·투명도를
+/// 쓰고, 버튼은 [이전 프레임][재생][다음 프레임][위치 표시][막대] 순서로 시작한다
+/// (DESIGN.md "Overlays").
+pub(super) fn playback_panel(cx: &App) -> Div {
+    h_flex()
+        .w_full()
+        .gap_1()
+        .px_2()
+        .py_1()
+        .items_center()
+        .rounded_md()
+        .border_1()
+        .border_color(cx.theme().border)
+        .bg(cx.theme().popover.opacity(PLAYBACK_PANEL_OPACITY))
+        .text_xs()
+        // 패널 위 누름이 뷰어의 드래그 이동으로 이어지지 않게 한다.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        // 막대 위 휠이 이전/다음 파일로 넘기지 않게 막는다.
+        .on_scroll(|_, _, cx| cx.stop_propagation())
+}
+
+/// 재생 패널의 프레임 한 칸 이동 버튼. 애니메이션과 동영상이 같은 동작 ID를 쓴다.
+pub(super) fn frame_step_button(
+    id: &'static str,
+    forward: bool,
+    cx: &mut Context<AraView>,
+) -> Button {
+    let (icon, label, action) = if forward {
+        (Ph::CaretRight, "menu.gifNextFrame", "gifNextFrame")
+    } else {
+        (Ph::CaretLeft, "menu.gifPrevFrame", "gifPrevFrame")
+    };
+    Button::new(id)
+        .ghost()
+        .xsmall()
+        .icon(icon)
+        .tooltip(super::shortcut_tooltip(label, action, cx))
+        .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
+}
+
+/// 재생 패널의 재생/일시정지 버튼.
+pub(super) fn play_button(
+    id: &'static str,
+    icon: Ph,
+    label: &'static str,
+    cx: &mut Context<AraView>,
+) -> Button {
+    Button::new(id)
+        .ghost()
+        .xsmall()
+        .icon(icon)
+        .tooltip(super::shortcut_tooltip(label, "toggleGifPlayback", cx))
+        .on_click(
+            cx.listener(|this, _, window, cx| this.run_action("toggleGifPlayback", window, cx)),
+        )
+}
+
 /// 읽기 값의 숫자 폭을 고정한다(DESIGN "Readout").
 pub(super) fn tabular_figures() -> FontFeatures {
     static FIGURES: std::sync::LazyLock<FontFeatures> =
@@ -1576,74 +1636,19 @@ impl AraView {
             .as_ref()
             .map(|picture| picture.frame_count())
             .unwrap_or(1);
-        let counter_width = FRAME_COUNTER_WIDTH;
-        h_flex()
-            .w_full()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().popover.opacity(0.75))
-            .text_xs()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|_this, _event, _window, cx| {
-                    cx.stop_propagation();
-                }),
-            )
+        let (play_icon, play_label) = if self.anim.is_playing() {
+            (Ph::Pause, "menu.gifPause")
+        } else {
+            (Ph::Play, "menu.gifPlay")
+        };
+        playback_panel(cx)
             .debug_selector(|| "dock-gif-controls".to_owned())
-            .child(
-                Button::new("gif-prev")
-                    .ghost()
-                    .xsmall()
-                    .icon(Ph::CaretLeft)
-                    .tooltip(t("menu.gifPrevFrame"))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.run_action("gifPrevFrame", window, cx)
-                    })),
-            )
-            .child(
-                Button::new("gif-play")
-                    .ghost()
-                    .xsmall()
-                    .icon(if self.anim.is_playing() {
-                        Ph::Pause
-                    } else {
-                        Ph::Play
-                    })
-                    .tooltip(t(if self.anim.is_playing() {
-                        "menu.gifPause"
-                    } else {
-                        "menu.gifPlay"
-                    }))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.run_action("toggleGifPlayback", window, cx)
-                    })),
-            )
-            .child(
-                Button::new("gif-next")
-                    .ghost()
-                    .xsmall()
-                    .icon(Ph::CaretRight)
-                    .tooltip(t("menu.gifNextFrame"))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.run_action("gifNextFrame", window, cx)
-                    })),
-            )
-            .child(match &self.anim_timeline {
-                Some(timeline) => div()
-                    .flex_1()
-                    .min_w(px(120.))
-                    .child(Slider::new(&timeline.slider).horizontal())
-                    .into_any_element(),
-                None => div().flex_1().into_any_element(),
-            })
+            .child(frame_step_button("gif-prev", false, cx))
+            .child(play_button("gif-play", play_icon, play_label, cx))
+            .child(frame_step_button("gif-next", true, cx))
             .child(
                 div()
-                    .w(px(counter_width))
-                    .text_right()
+                    .w(px(FRAME_COUNTER_WIDTH))
                     .whitespace_nowrap()
                     .font_features(tabular_figures())
                     .child(format_frame_counter(
@@ -1651,6 +1656,15 @@ impl AraView {
                         frames as u64,
                     )),
             )
+            .child(match &self.anim_timeline {
+                Some(timeline) => div()
+                    .flex_1()
+                    .min_w(px(120.))
+                    .px_1()
+                    .child(Slider::new(&timeline.slider).horizontal())
+                    .into_any_element(),
+                None => div().flex_1().into_any_element(),
+            })
     }
 
     /// 읽기 영역 좌우 가장자리의 이전/다음 버튼. 우→좌 양쪽 보기는 읽는 방향대로

@@ -17,11 +17,12 @@ use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState, SliderValue};
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex};
+use gpui_kit::component::{Selectable as _, Sizable as _};
 use gpui_kit::*;
 use smallvec::smallvec;
 
 use super::AraView;
+use super::viewport::{frame_step_button, play_button, playback_panel};
 use crate::assets::Ph;
 use crate::i18n::{Language, language, t, t_with};
 use crate::platform::{PlaybackState, VideoEngine, VideoError, VideoFrame, VideoOptions};
@@ -1130,35 +1131,11 @@ impl AraView {
         let source = session.source.clone();
         let fullscreen = window.is_fullscreen();
         Some(
-            h_flex()
-                .w_full()
-                .gap_1()
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(cx.theme().border)
-                .bg(cx.theme().popover.opacity(0.85))
-                .text_xs()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|_this, _event, _window, cx| {
-                        cx.stop_propagation();
-                    }),
-                )
-                // 막대 위 휠이 이전/다음 파일로 넘기지 않게 막는다.
-                .on_scroll(|_, _, cx| cx.stop_propagation())
+            playback_panel(cx)
                 .debug_selector(|| "video-controls".to_owned())
-                .child(
-                    Button::new("video-play")
-                        .ghost()
-                        .xsmall()
-                        .icon(play_icon)
-                        .tooltip(t(play_label))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.run_action("toggleGifPlayback", window, cx)
-                        })),
-                )
+                .child(frame_step_button("video-prev-frame", false, cx))
+                .child(play_button("video-play", play_icon, play_label, cx))
+                .child(frame_step_button("video-next-frame", true, cx))
                 .child(
                     div()
                         .whitespace_nowrap()
@@ -1177,11 +1154,15 @@ impl AraView {
                         .ghost()
                         .xsmall()
                         .icon(volume_icon)
-                        .tooltip(t(if state.muted {
-                            "viewer.video.unmute"
-                        } else {
-                            "viewer.video.mute"
-                        }))
+                        .tooltip(super::shortcut_tooltip(
+                            if state.muted {
+                                "viewer.video.unmute"
+                            } else {
+                                "viewer.video.mute"
+                            },
+                            "videoToggleMute",
+                            cx,
+                        ))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.run_action("videoToggleMute", window, cx)
                         })),
@@ -1243,11 +1224,15 @@ impl AraView {
                         .xsmall()
                         .icon(Ph::Repeat)
                         .selected(state.looping)
-                        .tooltip(t(if state.looping {
-                            "viewer.video.loopOn"
-                        } else {
-                            "viewer.video.loopOff"
-                        }))
+                        .tooltip(super::shortcut_tooltip(
+                            if state.looping {
+                                "viewer.video.loopOn"
+                            } else {
+                                "viewer.video.loopOff"
+                            },
+                            "videoToggleLoop",
+                            cx,
+                        ))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.run_action("videoToggleLoop", window, cx)
                         })),
@@ -1258,7 +1243,11 @@ impl AraView {
                         .xsmall()
                         .icon(Ph::ClosedCaptioning)
                         .selected(active_subtitle.is_some())
-                        .tooltip(t("viewer.video.subtitles"))
+                        .tooltip(super::shortcut_tooltip(
+                            "viewer.video.subtitles",
+                            "videoToggleSubtitles",
+                            cx,
+                        ))
                         .dropdown_menu_with_anchor(Anchor::BottomRight, {
                             let view = view.clone();
                             move |menu, window, cx| {
@@ -1280,9 +1269,19 @@ impl AraView {
                     Button::new("video-fullscreen")
                         .ghost()
                         .xsmall()
-                        .icon(Ph::ArrowsOut)
+                        // 헤더의 화면 맞춤(ArrowsOut)과 겹치지 않게 모서리 아이콘을 쓰고,
+                        // 전체화면이면 나가기 모양으로 바꾼다.
+                        .icon(if fullscreen {
+                            Ph::CornersIn
+                        } else {
+                            Ph::CornersOut
+                        })
                         .selected(fullscreen)
-                        .tooltip(t("viewer.video.fullscreen"))
+                        .tooltip(super::shortcut_tooltip(
+                            "viewer.video.fullscreen",
+                            "toggleFullscreen",
+                            cx,
+                        ))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.run_action("toggleFullscreen", window, cx)
                         })),
