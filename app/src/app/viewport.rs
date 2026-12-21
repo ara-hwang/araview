@@ -1667,12 +1667,23 @@ impl AraView {
         } else {
             layout::step_index(self.index, total, 1, looped, forward).is_some()
         };
-        let (id, icon, label) = match (left, forward) {
-            (true, false) => ("nav-left", Ph::CaretLeft, "viewer.nav.prev"),
-            (true, true) => ("nav-left", Ph::CaretLeft, "viewer.nav.next"),
-            (false, false) => ("nav-right", Ph::CaretRight, "viewer.nav.prev"),
-            (false, true) => ("nav-right", Ph::CaretRight, "viewer.nav.next"),
+        let (id, icon, label, action) = match (left, forward) {
+            (true, false) => ("nav-left", Ph::CaretLeft, "viewer.nav.prev", "navigatePrev"),
+            (true, true) => ("nav-left", Ph::CaretLeft, "viewer.nav.next", "navigateNext"),
+            (false, false) => (
+                "nav-right",
+                Ph::CaretRight,
+                "viewer.nav.prev",
+                "navigatePrev",
+            ),
+            (false, true) => (
+                "nav-right",
+                Ph::CaretRight,
+                "viewer.nav.next",
+                "navigateNext",
+            ),
         };
+        let tooltip = super::shortcut_tooltip(label, action, cx);
         div()
             .absolute()
             .top_0()
@@ -1689,7 +1700,7 @@ impl AraView {
                     .rounded_full()
                     .icon(icon)
                     .disabled(!enabled)
-                    .tooltip(t(label))
+                    .tooltip(tooltip)
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.navigate(forward, window, cx)),
                     ),
@@ -2071,7 +2082,11 @@ impl AraView {
                                     .ghost()
                                     .xsmall()
                                     .icon(Ph::SquaresFour)
-                                    .tooltip(t("viewer.webtoon.openThumbnails"))
+                                    .tooltip(super::shortcut_tooltip(
+                                        "viewer.webtoon.openThumbnails",
+                                        "toggleGrid",
+                                        cx,
+                                    ))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.toggle_grid(window, cx)
                                     })),
