@@ -13,6 +13,7 @@ use gpui_kit::*;
 use super::{AraView, ThumbState};
 use crate::assets::Ph;
 use crate::i18n::{t, t_with};
+use crate::keys;
 use crate::smooth::SmoothScroll;
 
 const CELL: f32 = 148.0;
@@ -375,7 +376,8 @@ impl AraView {
                             .ghost()
                             .small()
                             .icon(Ph::X)
-                            .tooltip(t("viewer.grid.close"))
+                            // 그리드 안의 `Esc`는 재할당할 수 없는 고정 키다(SPEC §14.1).
+                            .tooltip(keys::tooltip_with_spec(t("viewer.grid.close"), "Escape"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.close_grid(window, cx)),
                             ),

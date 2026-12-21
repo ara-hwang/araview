@@ -148,6 +148,7 @@ Toolbar buttons with a quiet, tactile press (1px downward shift on active, excep
 
 ### Overlays
 
+- **Playback panel:** animation and video controls share one panel (`viewport.rs::playback_panel`): full reading-well width, 12px inset, `rounded_md`, 1px rule, popover surface at 85%, `gap_1`, extra-small ghost buttons. Both start `[previous frame][play/pause][next frame][position readout][timeline]` with the same icons; video then adds mute, volume, speed, loop, subtitles, fullscreen. An icon means one thing across the app: fullscreen uses corner marks (`CornersOut`/`CornersIn`), never the four-arrow fit-to-screen icon. Tooltips name the assigned shortcut in parentheses.
 - **Thumbnail grid:** full reading-well overlay (`z-40`), viewport-virtualized, filename filter, `Enter` to jump, `Esc`/`G` to close. Viewer shortcuts are suspended while it is open.
 - **Command palette (`Ctrl+K`):** grouped commands (`file → navigate → view → display → system`), token AND matching, English aliases searchable in Korean UI.
 - **Peek overlay:** hidden-menu-bar mode hides the header together with app-drawn caption controls. Hovering anywhere across the top 24 logical px reveals both over the reading well; they stay visible within the top 48 logical px and close beyond that band or on window focus loss, never on `Esc` (`Esc` is reserved for closing the image). Returning home or disabling hiding clears the peek state.

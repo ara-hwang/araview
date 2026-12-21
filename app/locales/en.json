@@ -59,8 +59,8 @@
       "title": "Wheel actions",
       "plain": {
         "title": "Wheel action",
-        "desc": "Choose whether a plain wheel scroll moves to the previous/next image or zooms the image. Modifier combinations stay in the Shortcuts tab.",
-        "navigate": "Previous/next image",
+        "desc": "Choose whether a plain wheel scroll moves to the previous/next file or zooms. Modifier combinations stay in the Shortcuts tab.",
+        "navigate": "Previous/next file",
         "zoom": "Zoom in/out"
       },
       "slot": {
@@ -74,8 +74,8 @@
         "alt+wheelDown": "Alt plus wheel down"
       },
       "action": {
-        "prev": "Previous image",
-        "next": "Next image",
+        "prev": "Previous file",
+        "next": "Next file",
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out",
         "none": "None"
@@ -91,8 +91,8 @@
       },
       "action": {
         "pan": "Pan",
-        "prev": "Previous image",
-        "next": "Next image",
+        "prev": "Previous file",
+        "next": "Next file",
         "zoomIn": "Zoom in",
         "zoomOut": "Zoom out",
         "toggleFullscreen": "Toggle fullscreen",
@@ -116,13 +116,13 @@
     },
     "nav": {
       "title": "Navigation",
-      "desc": "How to move at the first/last image",
+      "desc": "How to move at the first/last file",
       "stop": "Stop at first/last",
       "loop": "Loop to first/last"
     },
     "skipBroken": {
       "title": "Skip unreadable files",
-      "desc": "Automatically move to the next image when one cannot be read. Failed images are marked on thumbnails.",
+      "desc": "Automatically move to the next file when one cannot be read. Failed files are marked on thumbnails.",
       "on": "Skip automatically",
       "off": "Stop and show error"
     },
@@ -181,7 +181,7 @@
       "showComicInfo": "Show comic metadata (ComicInfo.xml) in the info panel"
     },
     "dock": {
-      "title": "Image list dock",
+      "title": "File list dock",
       "desc": "Thumbnail list position and display on the viewer edge",
       "position": "Position",
       "top": "Top",
@@ -217,7 +217,7 @@
     "present": {
       "title": "UI visibility",
       "desc": "Hiding options that apply only while viewing an image",
-      "autohide": "Auto-hide UI (hides top bar, image list, and status bar after 3s idle)",
+      "autohide": "Auto-hide UI (hides top bar, file list, and status bar after 3s idle)",
       "hideMenuBar": "Hide top bar (hover the very top edge to show it)",
       "hideDock": "Hide dock and status bar completely (hovering the edge does not show them)"
     },
@@ -332,20 +332,20 @@
     }
   },
   "viewer": {
-    "loading": "Loading image",
+    "loading": "Loading",
     "error": {
       "home": "Go home",
       "retry": "Retry"
     },
     "nav": {
-      "thumb": "Image {{index}}: {{name}}",
-      "thumbError": "Failed image {{index}}: {{name}}",
+      "thumb": "File {{index}}: {{name}}",
+      "thumbError": "Failed file {{index}}: {{name}}",
       "cloudOnly": "Cloud only {{index}}: {{name}}",
-      "gridTitle": "Thumbnail grid (G)",
-      "dockHide": "Hide image list",
-      "prev": "Previous image",
-      "next": "Next image",
-      "dockShow": "Show image list"
+      "gridTitle": "Thumbnail grid",
+      "dockHide": "Hide file list",
+      "prev": "Previous file",
+      "next": "Next file",
+      "dockShow": "Show file list"
     },
     "webtoon": {
       "position": "{{current}} / {{total}} · {{percent}}%",
@@ -360,8 +360,8 @@
       "title": "Thumbnail grid",
       "count": "{{current}}/{{total}}",
       "filter": "Filter by name",
-      "close": "Close grid (Esc)",
-      "empty": "No images to show",
+      "close": "Close grid",
+      "empty": "No files to show",
       "noResults": "No matching files",
       "failed": "Failed"
     },
@@ -396,8 +396,8 @@
     }
   },
   "exif": {
-    "title": "EXIF Information",
-    "desc": "Image metadata and camera settings",
+    "title": "Info",
+    "desc": "File details and metadata",
     "empty": "No EXIF data available for this image.",
     "loadFail": "Failed to load EXIF.",
     "other": "Other",
@@ -425,7 +425,12 @@
     "iccPresent": "{{name}} ({{size}})",
     "iccPresentNoName": "Embedded ({{size}})",
     "iccAbsent": "None",
-    "iccUnchecked": "Not checked"
+    "iccUnchecked": "Not checked",
+    "videoTitle": "Video",
+    "videoUnavailable": "Could not read video details.",
+    "duration": "Duration",
+    "frameRate": "Frame rate",
+    "rotation": "Rotation"
   },
   "comic": {
     "section": "Comic",
@@ -481,9 +486,9 @@
   },
   "menu": {
     "open": "Open File",
-    "closeImage": "Close Image",
-    "prev": "Previous Image",
-    "next": "Next Image",
+    "closeImage": "Close File",
+    "prev": "Previous File",
+    "next": "Next File",
     "panLeft": "Pan Left",
     "panRight": "Pan Right",
     "panUp": "Pan Up",
@@ -498,9 +503,9 @@
     "rotateCcw": "Rotate Counterclockwise",
     "flipH": "Flip Horizontal",
     "flipV": "Flip Vertical",
-    "toggleExif": "Toggle EXIF Panel",
+    "toggleExif": "Toggle Info Panel",
     "toggleGrid": "Toggle Thumbnail Grid",
-    "toggleDock": "Toggle Image List Dock",
+    "toggleDock": "Toggle File List Dock",
     "toggleDockHidden": "Hide Dock and Status Bar Completely",
     "gifPlayPause": "Play or Pause",
     "gifPlay": "Play",
@@ -570,10 +575,10 @@
     },
     "corrupt": {
       "title": "Problem reading the file",
-      "hint": "The file may be corrupted. You can go back to the last image or home."
+      "hint": "The file may be corrupted. You can go back to the last file or home."
     },
     "unknown": {
-      "title": "Failed to load the image",
+      "title": "Failed to load the file",
       "hint": "Try again or go home and open another file."
     }
   },
@@ -598,7 +603,7 @@
       "empty": "No file to open"
     },
     "trash": {
-      "empty": "No image to delete",
+      "empty": "No file to delete",
       "noArchive": "Cannot delete in archive mode",
       "fail": "Failed to move to Trash",
       "done": "Moved to Trash"
@@ -608,11 +613,11 @@
       "done": "Path copied"
     },
     "rename": {
-      "empty": "No image to rename",
+      "empty": "No file to rename",
       "noArchive": "Cannot rename in archive mode",
       "blank": "Enter a file name",
       "fail": "Failed to rename",
-      "done": "Rename complete"
+      "done": "Renamed"
     },
     "copy": {
       "empty": "No image to copy",
@@ -664,7 +669,7 @@
     },
     "drop": {
       "fail": "Cannot open dropped item",
-      "firstOf": "Showing the first of {{count}} images"
+      "firstOf": "Showing the first of {{count}} files"
     },
     "cover": {
       "set": "Set as cover",

@@ -5,7 +5,7 @@
 //! 검사하고 그리드 또는 뷰어로 전달한다.
 
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::{Keystroke, OperatingSystem};
+use gpui_kit::{Keystroke, OperatingSystem, SharedString};
 
 use crate::settings::ShortcutMap;
 
@@ -226,6 +226,28 @@ pub fn kbd_for_spec(spec: &str) -> Option<Kbd> {
     keystroke_for_spec(spec).map(Kbd::new)
 }
 
+/// 툴팁 문구 뒤에 키를 괄호로 붙인다(`썸네일 그리드 (G)`). 버튼 툴팁의 단축키
+/// 표기는 모두 이 형식을 쓴다. 키를 읽을 수 없으면 문구만 돌려준다.
+pub fn tooltip_with_spec(label: SharedString, spec: &str) -> SharedString {
+    match keystroke_for_spec(spec) {
+        Some(stroke) => format!("{label} ({})", Kbd::format(&stroke)).into(),
+        None => label,
+    }
+}
+
+/// 툴팁 문구 뒤에 `action`에 지금 할당된 단축키를 붙인다. 재할당하면 바로
+/// 따라가고, 키를 해제했으면 문구만 남는다(SPEC §14.1).
+pub fn tooltip_with_shortcut(
+    label: SharedString,
+    shortcuts: &ShortcutMap,
+    action: &str,
+) -> SharedString {
+    match shortcuts.get(action) {
+        Some(spec) => tooltip_with_spec(label, spec),
+        None => label,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,6 +278,27 @@ mod tests {
         for spec in ["", "Tab", "Meta", "Ctrl+Tab", "Ctrl+Foo+Bar"] {
             assert!(keystroke_for_spec(spec).is_none(), "{spec}");
         }
+    }
+
+    #[test]
+    fn tooltips_append_the_current_key_or_stay_bare() {
+        let mut shortcuts = ShortcutMap::new();
+        shortcuts.insert("toggleGrid".to_owned(), "G".to_owned());
+        shortcuts.insert("openFile".to_owned(), "Ctrl+O".to_owned());
+        shortcuts.insert("zoomIn".to_owned(), String::new());
+        let tip = |action: &str| tooltip_with_shortcut("Label".into(), &shortcuts, action);
+        assert_eq!(tip("toggleGrid").as_ref(), "Label (G)");
+        assert_eq!(tip("openFile").as_ref(), "Label (Ctrl+O)");
+        // 해제한 키와 할당이 없는 동작은 문구만 남는다.
+        assert_eq!(tip("zoomIn").as_ref(), "Label");
+        assert_eq!(tip("flipH").as_ref(), "Label");
+        assert_eq!(
+            tooltip_with_spec("Close".into(), "Escape").as_ref(),
+            format!(
+                "Close ({})",
+                Kbd::format(&keystroke_for_spec("Escape").unwrap())
+            )
+        );
     }
 
     #[test]

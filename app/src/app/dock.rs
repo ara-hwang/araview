@@ -617,7 +617,11 @@ impl AraView {
             .ghost()
             .small()
             .icon(Ph::SquaresFour)
-            .tooltip(t("viewer.nav.gridTitle"))
+            .tooltip(super::shortcut_tooltip(
+                "viewer.nav.gridTitle",
+                "toggleGrid",
+                cx,
+            ))
             .on_click(cx.listener(|this, _, window, cx| this.toggle_grid(window, cx)));
         // 접기 버튼은 상태바에서 접힌 도크까지 되돌린다.
         let (fold_icon, fold_label) = if dock_visible {
