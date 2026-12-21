@@ -1186,7 +1186,7 @@ mod tests {
         // 95%를 넘었거나 끝까지 10초가 안 남았으면 다 본 것이다.
         assert_eq!(resume_point(571.0, 600.0), None);
         assert_eq!(resume_point(600.0, 600.0), None);
-        assert_eq!(resume_point(3_500.0, 3_600.0), Some(3_500.0));
+        assert_eq!(resume_point(3_400.0, 3_600.0), Some(3_400.0));
         assert_eq!(resume_point(3_595.0, 3_600.0), None);
         // 아주 짧은 영상은 남길 위치가 없다.
         assert_eq!(resume_point(10.0, 15.0), None);
