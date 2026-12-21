@@ -704,6 +704,7 @@ impl AraView {
                                 .title(t("dialog.update.installingTitle")),
                             cx,
                         );
+                        this.remember_video_position(cx);
                         crate::settings::SettingsStore::flush(cx);
                         cx.quit();
                     }

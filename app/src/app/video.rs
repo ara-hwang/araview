@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use araview_core::file_identity::FileIdentity;
 use araview_core::subtitle::{self, Subtitles};
 use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -22,8 +23,23 @@ use super::AraView;
 use crate::assets::Ph;
 use crate::i18n::{t, t_with};
 use crate::platform::{PlaybackState, VideoEngine, VideoError, VideoFrame, VideoOptions};
-use crate::settings::{SettingsStore, ViewMode};
-use crate::toast::{Toast, WindowToast};
+use crate::settings::{SettingsStore, VideoProgress, ViewMode};
+use crate::toast::{Toast, WindowToast, push_timed_notification};
+
+/// 이어보기 기록을 남기지 않는 앞부분과 끝부분(초). 처음 이만큼만 봤거나 끝까지
+/// 이만큼 남았으면 다음에 처음부터 연다.
+pub(super) const RESUME_MARGIN: f64 = 10.0;
+/// 길이의 이 비율을 넘게 봤으면 다 본 것으로 친다.
+pub(super) const RESUME_DONE_RATIO: f64 = 0.95;
+
+/// 닫을 때 기록할 이어보기 위치. 앞부분이거나 거의 다 봤으면 `None`(기록을 지움).
+pub(super) fn resume_point(position: f64, duration: f64) -> Option<f64> {
+    if !position.is_finite() || !duration.is_finite() || duration <= 0.0 {
+        return None;
+    }
+    let done = position >= duration * RESUME_DONE_RATIO || duration - position < RESUME_MARGIN;
+    (position >= RESUME_MARGIN && !done).then_some(position)
+}
 
 /// 단축키 한 번의 탐색 거리(초).
 pub(super) const SEEK_STEP: f64 = 5.0;
@@ -228,11 +244,34 @@ impl AraView {
 
     /// 재생 세션을 닫고 마지막 프레임을 아틀라스에서 내린다.
     pub(super) fn close_video(&mut self, window: &mut Window, cx: &mut App) {
+        self.remember_video_position(cx);
         if let Some(session) = self.video.take()
             && let Some(frame) = session.frame
         {
             cx.drop_image(frame, Some(window));
         }
+    }
+
+    /// 지금 재생 위치를 이어보기 기록에 남긴다(SPEC §7.6). 길이를 읽기 전이거나
+    /// 오류가 난 세션은 기록을 건드리지 않는다.
+    pub(super) fn remember_video_position(&self, cx: &mut App) {
+        let Some(session) = self.video.as_ref() else {
+            return;
+        };
+        if !SettingsStore::global(cx).settings.video_resume {
+            return;
+        }
+        let state = &session.state;
+        if !state.ready || state.error.is_some() || state.duration <= 0.0 {
+            return;
+        }
+        let position = session.scrubbing.unwrap_or(state.position);
+        let progress = resume_point(position, state.duration).map(|position| VideoProgress {
+            position,
+            duration: state.duration,
+            identity: FileIdentity::capture(&session.source),
+        });
+        SettingsStore::set_video_progress(cx, &session.source.to_string_lossy(), progress);
     }
 
     fn open_video(
@@ -243,12 +282,20 @@ impl AraView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let settings = &SettingsStore::global(cx).settings;
+        let store = SettingsStore::global(cx);
+        let settings = &store.settings;
+        let start_at = settings
+            .video_resume
+            .then(|| store.video_progress(&source.to_string_lossy()))
+            .flatten()
+            .filter(|progress| progress.matches_identity(FileIdentity::capture(&source)))
+            .and_then(|progress| resume_point(progress.position, progress.duration));
         let options = VideoOptions {
             autoplay: settings.video_autoplay,
             volume: f64::from(settings.video_volume),
             muted: settings.video_muted,
             looping: settings.video_loop,
+            start_at,
         };
         let auto_subtitles = settings.video_subtitles;
         let (sender, mut receiver) = futures::channel::mpsc::unbounded::<()>();
@@ -315,6 +362,26 @@ impl AraView {
             _pump: pump,
         });
         self.bump_overlay();
+        if let Some(position) = start_at {
+            let entity = cx.entity();
+            let time = format_time(position, position >= 3600.0);
+            push_timed_notification(
+                window,
+                gpui_kit::component::notification::Notification::info(t_with(
+                    "toast.video.resumed",
+                    &[("time", &time)],
+                ))
+                .action(move |_, _, _| {
+                    let entity = entity.clone();
+                    Button::new("video-start-over")
+                        .label(t("toast.archive.startOver"))
+                        .on_click(move |_, _, cx| {
+                            entity.update(cx, |this, cx| this.restart_video(cx));
+                        })
+                }),
+                cx,
+            );
+        }
         // 같은 이름의 자막 파일을 찾고, 설정이 켜져 있으면 첫 파일을 연다.
         let task = cx.background_spawn(async move { subtitle::find_sidecars(&source) });
         cx.spawn_in(window, async move |this, cx| {
@@ -425,6 +492,18 @@ impl AraView {
         } else {
             session.engine.play();
         }
+        cx.notify();
+    }
+
+    /// 이어보기를 버리고 처음부터 본다.
+    fn restart_video(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.video.as_mut() else {
+            return;
+        };
+        session.engine.seek(0.0, true);
+        let key = session.source.to_string_lossy().into_owned();
+        SettingsStore::set_video_progress(cx, &key, None);
+        self.bump_overlay();
         cx.notify();
     }
 
@@ -1090,7 +1169,28 @@ fn subtitle_menu(
 
 #[cfg(test)]
 mod tests {
-    use super::{clamp_seek, format_offset, format_rate, format_time, step_rate, step_volume};
+    use super::{
+        RESUME_MARGIN, clamp_seek, format_offset, format_rate, format_time, resume_point,
+        step_rate, step_volume,
+    };
+
+    #[test]
+    fn resume_skips_the_opening_and_the_end() {
+        // 처음 부분만 봤거나 길이를 모르면 기록하지 않는다.
+        assert_eq!(resume_point(3.0, 600.0), None);
+        assert_eq!(resume_point(120.0, 0.0), None);
+        assert_eq!(resume_point(f64::NAN, 600.0), None);
+        // 중간이면 그 위치를 남긴다.
+        assert_eq!(resume_point(RESUME_MARGIN, 600.0), Some(RESUME_MARGIN));
+        assert_eq!(resume_point(300.0, 600.0), Some(300.0));
+        // 95%를 넘었거나 끝까지 10초가 안 남았으면 다 본 것이다.
+        assert_eq!(resume_point(571.0, 600.0), None);
+        assert_eq!(resume_point(600.0, 600.0), None);
+        assert_eq!(resume_point(3_500.0, 3_600.0), Some(3_500.0));
+        assert_eq!(resume_point(3_595.0, 3_600.0), None);
+        // 아주 짧은 영상은 남길 위치가 없다.
+        assert_eq!(resume_point(10.0, 15.0), None);
+    }
 
     #[test]
     fn time_shows_hours_only_for_long_videos() {

@@ -119,7 +119,7 @@ npm run licenses
 - 단축키는 GPUI 키맵 대신 `src/keys.rs`에서 설정 맵을 직접 찾습니다. 파일 열기 대화상자는 `rfd`를 쓰고, Win/Super 키는 사용하지 않습니다(§14.3).
 - 고대비와 모션 최소화는 Windows 설정을 따릅니다(`src/platform/`, `system.rs`). 테마가 '시스템'이면 OS 밝기 변경을 즉시 반영합니다.
 - 플랫폼 계층은 `app/src/platform/mod.rs`의 공개 함수 집합을 `windows.rs`가 구현합니다. 항상 위는 항상 지원됩니다(`ALWAYS_ON_TOP_SUPPORTED`).
-- 설정은 `<설정 폴더>/<식별자>/settings.json`에 저장합니다. `settings`/`recentFiles`/`archiveProgress` 모양은 1.x(Tauri)와 같고 `theme`, `window`(창 위치·크기) 키가 더 있어 1.x 설치본의 설정과 최근 파일을 이어받습니다.
+- 설정은 `<설정 폴더>/<식별자>/settings.json`에 저장합니다. `settings`/`recentFiles`/`archiveProgress` 모양은 1.x(Tauri)와 같고 `theme`, `window`(창 위치·크기), `videoProgress`(동영상 이어보기) 키가 더 있어 1.x 설치본의 설정과 최근 파일을 이어받습니다.
 - 단일 인스턴스: 두 번째 실행은 첫 인자를 명명된 파이프(`\\.\pipe\<식별자>`)로 기존 창에 넘기고 종료합니다.
 - 개발 빌드 제어: `scripts/araview-drive.ps1`(CLI)와 `scripts/araview-mcp.ps1`(MCP)이 `src/app/bridge.rs`의 제어 파이프를 씁니다. 입력은 `Window::dispatch_event`/`dispatch_keystroke`로 들어가 사용자의 마우스·키보드를 건드리지 않습니다. 릴리스 빌드에는 이 통로가 없습니다. 절차는 `docs/playbooks.md` "Runtime check".
 - 업데이트: 동작 계약은 `SPEC.md` §20.1. 로컬 검증은 `cargo run -p araview --example local_update_feed -- <setup.exe> <출력 폴더> <피드 URL>`로 피드를 만들고, `ARAVIEW_UPDATE_FEED`/`ARAVIEW_UPDATE_PUBKEY`를 준 디버그 빌드에서 확인합니다. 릴리스 빌드는 두 환경 변수를 읽지 않습니다.

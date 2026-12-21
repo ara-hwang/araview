@@ -5,11 +5,12 @@ use std::ptr;
 use std::sync::{LazyLock, Mutex};
 
 use serde::Serialize;
-use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_SET_VALUE};
+use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use winreg::{RegKey, HKEY};
 
 use crate::app_error::AppError;
 use crate::image::SUPPORTED_EXTENSIONS;
+use crate::video::VIDEO_EXTENSIONS;
 
 const BUNDLE_ID: &str = "com.araview.viewer";
 /// 개발(디버그) 빌드는 설치 버전과 확장자 연결이 서로 덮어쓰지 않도록
@@ -27,9 +28,12 @@ const CAPABILITIES_PATH: &str = if IS_DEV_BUILD {
     r"Software\AraView\Capabilities"
 };
 const PROG_ID_SUFFIX: &str = if IS_DEV_BUILD { ".dev" } else { "" };
-/// Video extensions registered by older AraView versions. Remove only the app's
-/// own Open With entries when refreshing the current channel's registration.
-const REMOVED_VIDEO_EXTENSIONS: &[&str] = &["mp4", "mov", "webm", "mkv", "avi"];
+
+/// 파일 연결 대상: 이미지·아카이브(§2.1~2.2) 다음에 동영상(§2.4). 목록을 따로 두지
+/// 않고 두 상수를 이어 쓴다. 탐색기 썸네일(`thumb_shell`)은 동영상을 넣지 않는다.
+pub fn associated_extensions() -> impl Iterator<Item = &'static str> {
+    SUPPORTED_EXTENSIONS.iter().chain(VIDEO_EXTENSIONS).copied()
+}
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct FileAssociation {
@@ -42,8 +46,7 @@ pub struct FileAssociation {
 pub fn list_associations() -> Result<Vec<FileAssociation>, AppError> {
     let exe = current_exe()?;
     ensure_application_registration(&exe)?;
-    SUPPORTED_EXTENSIONS
-        .iter()
+    associated_extensions()
         .map(|ext| status_for(ext, &exe))
         .collect()
 }
@@ -94,7 +97,7 @@ pub fn parse_extension(raw: &str) -> Result<String, AppError> {
     if ext.is_empty() {
         return Err(AppError::invalid_input("Extension is empty"));
     }
-    if !SUPPORTED_EXTENSIONS.contains(&ext.as_str()) {
+    if !associated_extensions().any(|known| known == ext) {
         return Err(AppError::unsupported(format!(
             "Unsupported extension: {raw}"
         )));
@@ -105,10 +108,7 @@ pub fn parse_extension(raw: &str) -> Result<String, AppError> {
 pub fn is_our_prog_id(prog_id: &str) -> bool {
     // 현재 빌드 채널(개발/릴리스)의 ProgID만 우리 것으로 본다.
     // 다른 채널의 ProgID는 연결 명령의 실행 파일 경로 비교로만 판정한다.
-    if SUPPORTED_EXTENSIONS
-        .iter()
-        .any(|ext| prog_id.eq_ignore_ascii_case(&prog_id_for(ext)))
-    {
+    if associated_extensions().any(|ext| prog_id.eq_ignore_ascii_case(&prog_id_for(ext))) {
         return true;
     }
     // 설치 관리자가 등록한 "AraView.png" 형태의 지원 확장자 ProgID 호환(릴리스 빌드 한정).
@@ -116,8 +116,7 @@ pub fn is_our_prog_id(prog_id: &str) -> bool {
         return false;
     }
     prog_id.eq_ignore_ascii_case(APP_NAME)
-        || SUPPORTED_EXTENSIONS
-            .iter()
+        || associated_extensions()
             .any(|ext| prog_id.eq_ignore_ascii_case(&format!("{APP_NAME}.{ext}")))
 }
 
@@ -167,7 +166,7 @@ fn is_handled_by_us(prog_id: &str, exe: &Path) -> bool {
 }
 
 /// 프로세스당 1회만 등록한다. 읽기 경로(`list_associations`)에서 매번
-/// 21개 ProgID를 다시 쓰는 churn을 없앤다. 레지스트리가 실행 중 외부에서
+/// 모든 연결 대상 ProgID를 다시 쓰는 churn을 없앤다. 레지스트리가 실행 중 외부에서
 /// 지워지면 다음 프로세스 시작 시 다시 등록된다.
 static REGISTERED_EXE: LazyLock<Mutex<Option<PathBuf>>> = LazyLock::new(|| Mutex::new(None));
 
@@ -179,7 +178,6 @@ fn ensure_application_registration(exe: &Path) -> Result<(), AppError> {
     {
         return Ok(());
     }
-    cleanup_removed_video_associations(exe)?;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let (capabilities, _) = hkcu.create_subkey(CAPABILITIES_PATH).map_err(reg_err)?;
     capabilities
@@ -195,7 +193,7 @@ fn ensure_application_registration(exe: &Path) -> Result<(), AppError> {
     let (file_associations, _) = capabilities
         .create_subkey("FileAssociations")
         .map_err(reg_err)?;
-    for ext in SUPPORTED_EXTENSIONS {
+    for ext in associated_extensions() {
         file_associations
             .set_value(format!(".{ext}"), &prog_id_for(ext))
             .map_err(reg_err)?;
@@ -217,61 +215,6 @@ fn ensure_application_registration(exe: &Path) -> Result<(), AppError> {
         *guard = Some(exe.to_path_buf());
     }
     Ok(())
-}
-
-/// Older versions advertised video files in Windows. Remove only values that
-/// this app wrote, and keep a ProgID key if it is still a user's chosen default.
-fn cleanup_removed_video_associations(exe: &Path) -> Result<(), AppError> {
-    let capability_associations = format!(r"{CAPABILITIES_PATH}\FileAssociations");
-    for ext in REMOVED_VIDEO_EXTENSIONS {
-        let prog_id = prog_id_for(ext);
-        remove_user_value(&capability_associations, &format!(".{ext}"))?;
-        remove_user_value(
-            &format!(r"{}\OpenWithProgids", classes_ext_path(ext)),
-            &prog_id,
-        )?;
-        remove_user_value(&file_exts_open_with_path(ext), &prog_id)?;
-
-        let still_selected = [
-            read_user_choice_latest(ext),
-            read_user_choice(ext),
-            read_classes_default(HKEY_CURRENT_USER, ext),
-            read_classes_default(HKEY_LOCAL_MACHINE, ext),
-        ]
-        .into_iter()
-        .flatten()
-        .any(|current| current.eq_ignore_ascii_case(&prog_id));
-        let command_is_ours = read_prog_id_command(HKEY_CURRENT_USER, &prog_id)
-            .and_then(|command| extract_exe_from_command(&command))
-            .is_some_and(|command_exe| paths_equal(&command_exe, exe));
-        if !still_selected && command_is_ours {
-            remove_user_subkey(&format!(r"Software\Classes\{prog_id}"))?;
-        }
-    }
-    Ok(())
-}
-
-fn remove_user_value(key_path: &str, value: &str) -> Result<(), AppError> {
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let key = match hkcu.open_subkey_with_flags(key_path, KEY_SET_VALUE) {
-        Ok(key) => key,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(reg_err(error)),
-    };
-    match key.delete_value(value) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(reg_err(error)),
-    }
-}
-
-fn remove_user_subkey(key_path: &str) -> Result<(), AppError> {
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    match hkcu.delete_subkey_all(key_path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(reg_err(error)),
-    }
 }
 
 fn register_open_with(ext: &str) -> Result<(), AppError> {
@@ -648,6 +591,23 @@ mod tests {
         assert_eq!(parse_extension("Jpeg").unwrap(), "jpeg");
         assert!(parse_extension("").is_err());
         assert!(parse_extension("pdf").is_err());
+        assert!(parse_extension("srt").is_err());
+    }
+
+    #[test]
+    fn videos_are_associated_after_images_and_archives() {
+        let all: Vec<&str> = associated_extensions().collect();
+        assert_eq!(
+            all.len(),
+            SUPPORTED_EXTENSIONS.len() + VIDEO_EXTENSIONS.len()
+        );
+        assert_eq!(&all[..SUPPORTED_EXTENSIONS.len()], SUPPORTED_EXTENSIONS);
+        assert_eq!(parse_extension(".MP4").unwrap(), "mp4");
+        assert_eq!(parse_extension("mkv").unwrap(), "mkv");
+        assert!(is_our_prog_id(&prog_id_for("mp4")));
+        if !IS_DEV_BUILD {
+            assert!(is_our_prog_id("AraView.mkv"));
+        }
     }
 
     #[test]

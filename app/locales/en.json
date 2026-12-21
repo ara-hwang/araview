@@ -314,7 +314,8 @@
       "title": "Video",
       "autoplay": "Play when opened",
       "loop": "Loop playback",
-      "subtitles": "Turn on subtitles with the same name automatically"
+      "subtitles": "Turn on subtitles with the same name automatically",
+      "resume": "Resume from where you left off"
     }
   },
   "home": {
@@ -670,7 +671,8 @@
       "subtitlesMissing": "No subtitle file found",
       "subtitleDelay": "Subtitle sync {{offset}} s",
       "subtitleFail": "Couldn't read the subtitles",
-      "copyFrame": "Copied the current frame"
+      "copyFrame": "Copied the current frame",
+      "resumed": "Resuming from {{time}}"
     }
   },
   "confirm": {
@@ -744,6 +746,21 @@
     "pgm": "PGM image",
     "pbm": "PBM image",
     "cbz": "Comic archive",
-    "zip": "ZIP archive"
+    "zip": "ZIP archive",
+    "mp4": "MP4 video",
+    "m4v": "M4V video",
+    "mov": "QuickTime video",
+    "mkv": "Matroska video",
+    "webm": "WebM video",
+    "avi": "AVI video",
+    "wmv": "WMV video",
+    "asf": "ASF video",
+    "mpg": "MPEG video",
+    "mpeg": "MPEG video",
+    "ts": "MPEG-TS video",
+    "m2ts": "Blu-ray MPEG-TS video",
+    "mts": "AVCHD video",
+    "3gp": "3GPP video",
+    "3g2": "3GPP2 video"
   }
 }

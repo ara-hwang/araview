@@ -6,7 +6,7 @@ Rust와 [GPUI Kit](https://github.com/longbridge/gpui-kit)으로 만든 Windows 
 
 - 일반 이미지 포맷과 만화 아카이브 포맷 지원 (`ComicInfo.xml` 포함)
 - 양쪽 보기, 웹툰 보기 모드 등 지원
-- 동영상 재생 (Windows Media Foundation: 탐색, 음량, 재생 속도, 반복, 자막(SRT/VTT/SMI), 소리 트랙)
+- 동영상 재생 (Windows Media Foundation: 탐색, 음량, 재생 속도, 반복, 자막(SRT/VTT/SMI), 소리 트랙, 이어보기, 확장자 연결)
 
 ## 요구 사항
 
