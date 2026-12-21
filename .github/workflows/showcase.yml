@@ -1,0 +1,63 @@
+name: Showcase capture
+
+# Windows 러너에서 개발 빌드를 띄워 주요 화면을 PNG로 찍고 데스크톱을 짧게 녹화한다.
+# 조작은 개발 빌드 제어 통로(scripts/capture-showcase.ps1)로만 한다. 서명·게시 없음.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/showcase-capture]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: showcase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Rust and native dependencies
+        uses: ./.github/actions/setup-rust-native
+        with:
+          cache-key: rust-app-windows
+          rust-cache-save-if: "false"
+
+      - name: Build dev app
+        run: |
+          cargo build -p araview
+          if ($LASTEXITCODE -ne 0) { throw "cargo build 실패 (exit $LASTEXITCODE)" }
+
+      - name: Screen resolution and ffmpeg
+        continue-on-error: true
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Set-DisplayResolution 실패: $_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --no-progress -y
+          }
+          ffmpeg -version | Select-Object -First 1
+
+      - name: Capture screens
+        run: |
+          $env:Path = [System.Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
+          pwsh scripts/capture-showcase.ps1 -OutDir target/showcase
+
+      - name: Video check (diagnostic)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: node scripts/test-video.mjs *> target/showcase/test-video.txt; Get-Content target/showcase/test-video.txt
+
+      - name: Upload captures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: araview-showcase
+          path: target/showcase/
+          if-no-files-found: warn
+          retention-days: 14
