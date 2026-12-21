@@ -518,6 +518,7 @@ impl AraView {
         self.budget_reach = None;
         self.wt_dims.clear();
         self.wt_anchor = 0;
+        self.wt_pinned = None;
         self.wt_offset = 0.0;
         self.wt_glide.discard();
     }
@@ -558,10 +559,11 @@ impl AraView {
             return;
         }
         let index = self.index;
-        let (anchor, offset) = (self.wt_anchor, self.wt_offset);
+        let (anchor, offset, pinned) = (self.wt_anchor, self.wt_offset, self.wt_pinned);
         self.clear_pages(window, cx);
         self.wt_anchor = anchor;
         self.wt_offset = offset;
+        self.wt_pinned = pinned;
         self.index = index;
         self.nav.restart();
         self.error = None;
@@ -591,6 +593,7 @@ impl AraView {
                 &mut self.wt_glide,
                 index,
             );
+            self.wt_pinned = Some(index);
         }
         self.sync_pages(window, cx);
         self.request_thumbs(window, cx);

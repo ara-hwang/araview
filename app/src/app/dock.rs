@@ -20,7 +20,7 @@ use super::{AraView, ThumbState};
 use crate::assets::Ph;
 use crate::i18n::{t, t_with};
 use crate::settings::{DockPosition, SettingsStore, ViewMode};
-use crate::toast::{Toast, WindowToast as _};
+use crate::toast::{Toast, ToastKey, dismiss_keyed, toast_keyed};
 
 /// 썸네일 생성 요청 한 변(px). 코어 캐시의 기본 크기와 같다.
 const THUMB_MAX_SIDE: u32 = 256;
@@ -365,7 +365,10 @@ impl AraView {
             } else {
                 t_with("toast.dockHidden.key", &[("key", &key)])
             };
-            window.toast(Toast::info(message), cx);
+            toast_keyed(window, ToastKey::DockHidden, Toast::info(message), cx);
+        } else if !settings.dock_hidden {
+            // 다시 보이게 했으면 "숨겼다"는 안내는 더 맞지 않는다.
+            dismiss_keyed(window, ToastKey::DockHidden, cx);
         }
         cx.notify();
     }
