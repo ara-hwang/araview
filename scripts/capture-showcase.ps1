@@ -115,10 +115,22 @@ Start-Sleep -Seconds 2
 $recorder = $null
 $recording = Join-Path $OutDir 'araview-demo.mp4'
 if (-not $NoRecord -and (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+  # 창 영역만 녹화한다(뒤의 콘솔 창과 바탕 화면은 빼고). libx264는 짝수 크기가 필요하다.
+  $grab = @()
+  try {
+    $win = Get-AraViewTarget
+    $left = [math]::Max(0, [int]$win.Left)
+    $top = [math]::Max(0, [int]$win.Top)
+    $w = [int]$win.Width - ([int]$win.Width % 2)
+    $h = [int]$win.Height - ([int]$win.Height % 2)
+    if ($w -gt 0 -and $h -gt 0) { $grab = @('-offset_x', "$left", '-offset_y', "$top", '-video_size', "${w}x$h") }
+  } catch { Write-Host "창 영역을 읽지 못해 화면 전체를 녹화합니다: $_" }
   $info = [System.Diagnostics.ProcessStartInfo]::new('ffmpeg')
-  foreach ($a in @('-hide_banner', '-loglevel', 'warning', '-y', '-f', 'gdigrab', '-framerate', '12', '-draw_mouse', '0',
-      '-i', 'desktop', '-t', '240', '-vf', 'scale=1280:-2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
-      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', $recording)) { $info.ArgumentList.Add($a) }
+  foreach ($a in @('-hide_banner', '-loglevel', 'warning', '-y', '-f', 'gdigrab', '-framerate', '12', '-draw_mouse', '0') +
+    $grab + @('-i', 'desktop', '-t', '240', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264',
+      '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', $recording)) {
+    $info.ArgumentList.Add($a)
+  }
   $info.RedirectStandardInput = $true
   $info.UseShellExecute = $false
   $recorder = [System.Diagnostics.Process]::Start($info)
