@@ -392,8 +392,8 @@
     }
   },
   "exif": {
-    "title": "EXIF 정보",
-    "desc": "이미지 메타데이터 및 카메라 설정",
+    "title": "정보",
+    "desc": "파일 정보와 메타데이터",
     "empty": "이 이미지에는 EXIF 데이터가 없습니다.",
     "loadFail": "EXIF를 불러오지 못했습니다.",
     "other": "기타",
@@ -421,7 +421,12 @@
     "iccPresent": "{{name}} ({{size}})",
     "iccPresentNoName": "포함됨 ({{size}})",
     "iccAbsent": "없음",
-    "iccUnchecked": "확인 불가"
+    "iccUnchecked": "확인 불가",
+    "videoTitle": "동영상",
+    "videoUnavailable": "동영상 정보를 읽지 못했습니다.",
+    "duration": "길이",
+    "frameRate": "프레임 속도",
+    "rotation": "회전"
   },
   "comic": {
     "section": "만화 정보",
@@ -494,7 +499,7 @@
     "rotateCcw": "반시계 방향 회전",
     "flipH": "좌우 반전",
     "flipV": "상하 반전",
-    "toggleExif": "EXIF 패널 토글",
+    "toggleExif": "정보 패널 열기/닫기",
     "toggleGrid": "썸네일 그리드 열기/닫기",
     "toggleDock": "파일 목록 도크 보이기/숨기기",
     "toggleDockHidden": "도크·상태바 완전히 숨기기",

@@ -1,4 +1,4 @@
-//! 정보 패널: 만화 정보, 파일 상세, 히스토그램, EXIF(SPEC §10).
+//! 정보 패널: 만화 정보, 파일 상세, 동영상 정보, 히스토그램, EXIF(SPEC §10).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -6,6 +6,7 @@ use std::path::Path;
 use araview_core::comic_info::ComicInfo;
 use araview_core::image_info::{Histogram, IccStatus, ImageDetails};
 use araview_core::ops;
+use araview_core::video::VideoProbe;
 use gpui_kit::component::description_list::{DescriptionItem, DescriptionList};
 use gpui_kit::component::group_box::GroupBox;
 use gpui_kit::component::skeleton::Skeleton;
@@ -103,6 +104,22 @@ pub(super) struct InfoData {
     exif: Section<HashMap<String, String>>,
     details: Section<ImageDetails>,
     histogram: Section<Histogram>,
+    /// 동영상이면 길이·프레임 속도·회전. 이미지면 `None`이다.
+    video: Option<Section<VideoProbe>>,
+}
+
+/// 초당 프레임 수 표시. 정수에 가까우면 정수로, 아니면 소수 셋째 자리까지
+/// 끝의 0을 지우고 보인다(`30 fps`, `23.976 fps`, `29.97 fps`).
+fn format_frame_rate(fps: f64) -> Option<String> {
+    if !fps.is_finite() || fps <= 0.0 {
+        return None;
+    }
+    if (fps - fps.round()).abs() < 0.005 {
+        return Some(format!("{} fps", fps.round() as u64));
+    }
+    let text = format!("{fps:.3}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    Some(format!("{text} fps"))
 }
 
 /// `PixelXDimension` → `Pixel X Dimension`.
@@ -190,23 +207,49 @@ impl AraView {
         // 히스토그램은 렌더 바이트, EXIF와 파일 상세는 원본 기준이다(SPEC §9.4).
         let render_path = info.file_path.clone();
         let source_path = info.source_path.clone();
+        let is_video = araview_core::video::is_video_mime(&info.mime_type);
 
-        let exif_source = source_path.clone();
-        let exif = cx.background_spawn(async move { ops::get_exif_data_impl(&exif_source) });
-        cx.spawn_in(window, async move |this, cx| {
-            let result = exif.await;
-            this.update(cx, |this, cx| {
-                if this.info_seq == seq {
-                    this.info_data.exif = match result {
-                        Ok(map) => Section::Ready(map),
-                        Err(_) => Section::Failed,
-                    };
-                    cx.notify();
-                }
+        if is_video {
+            // 동영상에는 EXIF가 없다. 대신 영상 트랙의 길이·프레임 속도·회전을 읽는다.
+            self.info_data.exif = Section::Ready(HashMap::new());
+            self.info_data.video = Some(Section::Loading);
+            let probe_source = source_path.clone();
+            let probe =
+                cx.background_spawn(
+                    async move { araview_core::video::probe(Path::new(&probe_source)) },
+                );
+            cx.spawn_in(window, async move |this, cx| {
+                let result = probe.await;
+                this.update(cx, |this, cx| {
+                    if this.info_seq == seq {
+                        this.info_data.video = Some(match result {
+                            Ok(probe) => Section::Ready(probe),
+                            Err(_) => Section::Failed,
+                        });
+                        cx.notify();
+                    }
+                })
+                .ok();
             })
-            .ok();
-        })
-        .detach();
+            .detach();
+        } else {
+            let exif_source = source_path.clone();
+            let exif = cx.background_spawn(async move { ops::get_exif_data_impl(&exif_source) });
+            cx.spawn_in(window, async move |this, cx| {
+                let result = exif.await;
+                this.update(cx, |this, cx| {
+                    if this.info_seq == seq {
+                        this.info_data.exif = match result {
+                            Ok(map) => Section::Ready(map),
+                            Err(_) => Section::Failed,
+                        };
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
 
         let details = cx.background_spawn(async move {
             araview_core::image_info::details_for_path(Path::new(&source_path))
@@ -309,6 +352,7 @@ impl AraView {
                                 },
                             )
                             .child(self.render_details(cx))
+                            .children(self.render_video_info(cx))
                             .child(self.render_histogram(cx))
                             .children(self.render_exif(cx)),
                     )
@@ -450,12 +494,55 @@ impl AraView {
         if let Some(at) = details.modified_unix.filter(|_| show_times) {
             entries.push((t("details.modified"), format_unix(at)));
         }
-        entries.push((t("details.color"), color));
-        if let Some(text) = dpi {
-            entries.push((t("details.dpi"), text));
+        // 동영상의 색·해상도·색상 프로파일은 포스터 그림의 값이라 보이지 않는다.
+        if self.info_data.video.is_none() {
+            entries.push((t("details.color"), color));
+            if let Some(text) = dpi {
+                entries.push((t("details.dpi"), text));
+            }
+            entries.push((t("details.icc"), icc.to_string()));
         }
-        entries.push((t("details.icc"), icc.to_string()));
         section(t("details.title"), description_list(entries), cx)
+    }
+
+    /// 동영상 섹션: 길이, 프레임 속도, 회전. 이미지면 그리지 않는다.
+    fn render_video_info(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let muted = cx.theme().muted_foreground;
+        let probe = match self.info_data.video.as_ref()? {
+            Section::Loading => return None,
+            Section::Failed => {
+                return Some(section(
+                    t("details.videoTitle"),
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(t("details.videoUnavailable")),
+                    cx,
+                ));
+            }
+            Section::Ready(probe) => probe,
+        };
+        let mut entries: Vec<(SharedString, String)> = Vec::new();
+        if probe.duration_secs > 0.0 {
+            entries.push((
+                t("details.duration"),
+                super::video::format_time(probe.duration_secs, probe.duration_secs >= 3600.0),
+            ));
+        }
+        if let Some(text) = format_frame_rate(probe.frame_rate) {
+            entries.push((t("details.frameRate"), text));
+        }
+        if probe.rotation != 0 {
+            entries.push((t("details.rotation"), format!("{}°", probe.rotation)));
+        }
+        if entries.is_empty() {
+            return None;
+        }
+        Some(section(
+            t("details.videoTitle"),
+            description_list(entries),
+            cx,
+        ))
     }
 
     fn render_histogram(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -529,6 +616,10 @@ impl AraView {
     }
 
     fn render_exif(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        // 동영상에는 EXIF가 없으므로 "EXIF 없음" 안내도 두지 않는다.
+        if self.info_data.video.is_some() {
+            return Vec::new();
+        }
         let muted = cx.theme().muted_foreground;
         let exif = match &self.info_data.exif {
             Section::Loading => return Vec::new(),
@@ -635,4 +726,19 @@ fn group_digits(value: u64) -> String {
         out.push(ch);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_frame_rate;
+
+    #[test]
+    fn frame_rates_read_as_whole_or_trimmed_numbers() {
+        assert_eq!(format_frame_rate(30.0).as_deref(), Some("30 fps"));
+        assert_eq!(format_frame_rate(59.999).as_deref(), Some("60 fps"));
+        assert_eq!(format_frame_rate(23.976_023).as_deref(), Some("23.976 fps"));
+        assert_eq!(format_frame_rate(29.97).as_deref(), Some("29.97 fps"));
+        assert_eq!(format_frame_rate(0.0), None);
+        assert_eq!(format_frame_rate(f64::NAN), None);
+    }
 }
