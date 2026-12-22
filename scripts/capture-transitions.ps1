@@ -41,13 +41,13 @@ if ($enabled -eq 0) { throw 'Windows 애니메이션 효과를 켜지 못했습�
 $folder = Join-Path ([System.IO.Path]::GetTempPath()) 'araview-transitions'
 [System.IO.Directory]::CreateDirectory($folder) | Out-Null
 $index = 0
-foreach ($name in @('sample.jpg', 'exif-sample.jpg', 'sample.png', 'sample.webp', 'sample.svg', 'sample.gif', 'sample.bmp',
+foreach ($name in @('sample.jpg', 'exif-sample.jpg', 'sample.png', 'sample.webp', 'sample.svg', 'sample-animated.avif', 'sample.bmp',
     'sample.jxl', 'sample.avif', 'sample.tiff')) {
   $source = Join-Path $root "samples/$name"
   if (Test-Path $source) { $index++; Copy-Item $source (Join-Path $folder ('{0:00}-{1}' -f $index, $name)) -Force }
 }
 $first = (Get-ChildItem $folder | Sort-Object Name | Select-Object -First 1).FullName
-$animated = (Get-ChildItem $folder -Filter '*.gif' | Select-Object -First 1).FullName
+$animated = (Get-ChildItem $folder -Filter '*sample-animated.avif' | Select-Object -First 1).FullName
 
 function Start-Viewer([hashtable]$Settings) {
   Get-Process araview -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -117,6 +117,7 @@ try {
   Invoke-Scene 'grid-close' { Send-AraViewAction -Id toggleGrid }
   Invoke-Scene 'playback-panel' {
     Open-AraViewPath -Path $animated -WaitMs 4500
+    if ((Get-AraViewState).playing -ne $true) { throw '움직이는 이미지가 재생되지 않습니다.' }
     Send-AraViewMouse -Kind move -X 400 -Y 300 -Logical -WaitMs 50
     Send-AraViewMouse -Kind move -X 420 -Y 310 -Logical -WaitMs 4000
   }
