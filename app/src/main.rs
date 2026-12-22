@@ -16,6 +16,7 @@ mod logging;
 mod panic_report;
 mod picture;
 mod platform;
+mod reveal;
 mod settings;
 mod smooth;
 mod toast;

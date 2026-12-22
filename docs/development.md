@@ -126,6 +126,7 @@ npm run licenses
 - 업데이트 TLS는 OS 신뢰 저장소를 사용합니다. 프록시·조직 CA는 OS에서 신뢰하도록 설치해야 하며, `UnknownIssuer`를 피하려고 검증을 끄지 않습니다. 실제 피드 연결 검사는 `cargo test -p araview live_update_feed_uses_trusted_roots -- --ignored --nocapture`로 명시적으로 실행합니다.
 - 라이선스: `npm run licenses`가 `app/THIRD_PARTY_LICENSES.json`과 `.md` 2절을 만들고, `cargo deny check`가 라이선스·RustSec을 검사합니다. 예외는 `licenses-extra/`와 `EXTRA_LICENSES`, `about.toml`/`deny.toml`을 함께 고칩니다. 절차는 `docs/playbooks.md` "Update the third-party license data".
 - 스크롤: `src/smooth.rs`의 `SmoothScroll`이 휠 입력을 목표 오프셋으로 쌓고 프레임마다 따라갑니다. 가상 목록은 핸들을 공유하고 기본 스크롤을 끄며, 웹툰은 `Glide`로 같은 감속을 씁니다. Tab 포커스는 `focus_reveal.rs`가 최소 거리로 즉시 스크롤합니다.
+- 등장·퇴장 전환: `src/reveal.rs`의 `Reveal`이 표시량을 프레임마다 계산합니다. 숨긴 요소는 `present()`가 `false`가 될 때까지 그리고, 퇴장 중(`leaving()`)에는 절대 배치로 겹칩니다. 모션 최소화면 전환하지 않습니다.
 - 알림은 기본 토스트, 다이얼로그가 열려 있으면 경고창입니다(`src/toast.rs`). 파일을 여는 중(200ms 이상), 그림이 없을 때, 페이지 이동이 늦을 때(300ms 이상) 스피너를 보여줍니다.
 - `cargo test -p araview`는 test-support 기능을 테스트 빌드에만 켜 GPUI의 결정적 executor·TestAppContext 회귀도 실행합니다. 이 검사는 실제 GPU·Win32·IME 검증을 대체하지 않습니다. 키·휠·드래그·드롭·우클릭·다이얼로그의 실제 Windows 동작은 개발 빌드와 제어 브리지로 확인합니다.
 - 썸네일 요청 큐·목록 준비 캐시는 `app/src/app/thumbnail_state.rs`, 창 수명의 디코드 이미지 LRU는 `thumbnail_cache.rs`입니다. 동시 배치 2개·대기 256항목·이미지 LRU 512항목이며 바이트 한도를 보장하지 않습니다. 순수 정책 벤치는 `rustc --edition=2024 -O --test app/tests/thumbnail_state.rs -o <출력>` 후 `--ignored --nocapture`로 실행합니다.

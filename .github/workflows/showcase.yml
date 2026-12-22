@@ -4,6 +4,12 @@ name: Showcase capture
 # 조작은 개발 빌드 제어 통로(scripts/capture-showcase.ps1)로만 한다. 서명·게시 없음.
 on:
   workflow_dispatch:
+    inputs:
+      scene:
+        description: "showcase: 주요 화면, transitions: UI 전환 60fps 녹화(아티팩트로만 남김)"
+        type: choice
+        options: [showcase, transitions]
+        default: showcase
   push:
     branches: [ci/showcase-capture]
 
@@ -11,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: showcase-${{ github.ref }}
+  group: showcase-${{ inputs.scene || 'showcase' }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,13 +52,20 @@ jobs:
           }
           ffmpeg -version | Select-Object -First 1
 
+      - name: Capture transitions
+        if: inputs.scene == 'transitions'
+        run: |
+          $env:Path = [System.Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
+          pwsh scripts/capture-transitions.ps1 -OutDir target/showcase
+
       - name: Capture screens
+        if: inputs.scene != 'transitions'
         run: |
           $env:Path = [System.Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
           pwsh scripts/capture-showcase.ps1 -OutDir target/showcase
 
       - name: Video check (diagnostic)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.scene != 'transitions' }}
         continue-on-error: true
         run: node scripts/test-video.mjs *> target/showcase/test-video.txt; Get-Content target/showcase/test-video.txt
 
@@ -67,7 +80,7 @@ jobs:
 
       # 아티팩트를 내려받을 수 없는 환경에서도 git으로 가져갈 수 있게 별도 브랜치에 강제 푸시한다.
       - name: Publish captures to branch
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.scene != 'transitions' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

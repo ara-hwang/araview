@@ -226,6 +226,9 @@ impl AraView {
             .gap_1()
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, window, cx| {
+                if !this.grid_open() {
+                    return;
+                }
                 if failed {
                     this.retry_thumb(index, window, cx);
                     return;
@@ -351,7 +354,8 @@ impl AraView {
             .id("grid")
             .absolute()
             .inset_0()
-            .occlude()
+            // 사라지는 중에는 뒤의 뷰어가 바로 입력과 드롭을 받는다.
+            .when(grid.open, |overlay| overlay.occlude())
             .track_focus(&grid.focus)
             .bg(cx.theme().background)
             .p(px(PADDING))

@@ -260,6 +260,20 @@ impl AraView {
         }
     }
 
+    /// 도크가 가장자리에서 차지하는 두께(테두리 포함). 등장·퇴장 이동 거리로 쓴다.
+    pub(super) fn dock_extent(&self, cx: &App) -> f32 {
+        let scrollbar = if SettingsStore::global(cx)
+            .settings
+            .dock_position
+            .is_horizontal()
+        {
+            DOCK_SCROLLBAR_SPACE
+        } else {
+            0.0
+        };
+        self.dock_cell_metrics(cx).1 + DOCK_PADDING * 2.0 + scrollbar + 1.0
+    }
+
     /// 우→좌 양쪽 보기의 가로 도크는 읽는 방향을 따라 첫 장을 오른쪽에 둔다.
     fn dock_reversed(&self, cx: &App) -> bool {
         SettingsStore::global(cx)

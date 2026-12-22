@@ -98,7 +98,8 @@ Softly squared geometry: 10px radius on buttons and toolbar groups, 8px on input
 
 Motion confirms state; it never decorates. GPUI has no CSS transitions. Scroll areas use `SmoothScroll` (`app/src/smooth.rs`: wheel input accumulates to a target offset, frames ease toward it with `TIME_CONSTANT 0.08s`, `SETTLE 0.5px`, `MAX_STEP 0.05s`; native scrolling off via `overflow_hidden`, wheel handled outside).
 
-- **Entrances and exits**: dialogs use `DialogEntrance::Fade`, toasts and grid overlay fade in place.
+- **Entrances and exits**: dialogs use `DialogEntrance::Fade`, toasts fade in place. App chrome uses `Reveal` (`app/src/reveal.rs`: 160ms, cubic ease-out, reverses from the current position when interrupted): the header, thumbnail dock, status bar, and information panel slide through their own window edge, and the thumbnail grid and playback panel fade in place.
+- **Layout during a transition**: the reading well resizes at most once, at the start. Entering chrome reserves its full size at once and slides into it; leaving chrome gives up its place at once and slides out over the image. Going to or from home, or opening another list, swaps chrome without a transition.
 - **On-screen movement**: virtual lists (grid, license list, dock) share a scroll handle with the content (`SmoothScroll::from_handle`), jump with `scroll_to_item` after `cancel()`; webtoon uses the same easing in `viewport.rs`.
 - **Indeterminate progress** is the gpui-kit spinner/progress component; when OS reduced-motion is on it stays static (Windows animation effects).
 
