@@ -1,0 +1,75 @@
+name: Start release
+
+# PC 없이 릴리스를 시작한다. Actions 탭에서 브랜치 main과 버전을 골라 수동 실행하면
+# `npm run release`와 같은 스크립트가 버전 커밋과 태그를 만들어 푸시하고, 이어서
+# release.yml을 그 태그로 호출한다. 검증, 빌드, 서명, 게시는 모두 release.yml이 한다.
+#
+# GITHUB_TOKEN으로 푸시한 태그는 다른 워크플로의 push 트리거를 깨우지 않는다. 그래서
+# release.yml을 publish 입력과 함께 직접 호출한다(workflow_dispatch는 이 제한의 예외다).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "버전: X.Y.Z 또는 patch, minor, major"
+        type: string
+        required: true
+      dry-run:
+        description: "계획만 출력 (커밋, 태그, 게시 없음)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: start-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # 버전 커밋과 태그 푸시.
+      contents: write
+      # release.yml 호출.
+      actions: write
+
+    steps:
+      # release.mjs가 브랜치 이름, 원격과의 차이, 기존 태그를 확인하므로 전체 히스토리를 받는다.
+      # main이 아닌 브랜치에서 실행하면 스크립트가 파일을 쓰기 전에 중단한다.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Show release plan
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release.mjs "$VERSION" --dry-run
+
+      - name: Push version commit and tag
+        if: ${{ !inputs.dry-run }}
+        id: push
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/release.mjs "$VERSION" --yes
+          echo "tag=$(git describe --exact-match --tags HEAD)" >> "$GITHUB_OUTPUT"
+
+      # 여기서 실패하면 태그는 이미 있으므로 이 워크플로를 다시 돌리지 않는다. Release
+      # 워크플로를 그 태그와 publish로 수동 실행한다(docs/releasing.md).
+      - name: Start release workflow
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.push.outputs.tag }}
+        run: |
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f publish=true
+          echo "$TAG 릴리스를 시작했다: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/release.yml" >> "$GITHUB_STEP_SUMMARY"
