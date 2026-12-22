@@ -8,6 +8,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const ci = read(".github/workflows/ci.yml")
 const release = read(".github/workflows/release.yml")
 const build = read(".github/workflows/build-windows.yml")
+const start = read(".github/workflows/start-release.yml")
 
 // These checks exercise the conditions in the real YAML, not a second copy of the
 // policy. YAML syntax and action schemas are checked separately with actionlint.
@@ -24,13 +25,13 @@ function condition(body) {
   return match[1] === ">-" ? match[2].trim() : match[1]
 }
 
-function evaluate(expression, { event = "push", ref = "refs/heads/main", full = false, warm = false,
+function evaluate(expression, { event = "push", ref = "refs/heads/main", full = false, warm = false, publish = false,
   changes = "success", rust = "true", docs = "false", cancelled = false } = {}) {
   const code = expression.replace(/^\$\{\{\s*|\s*\}\}$/g, "")
     .replace(/\b(inputs|github)\.([\w-]+)/g, (_, object, key) => `${object}[${JSON.stringify(key)}]`)
   return runInNewContext(code, {
     github: { event_name: event, ref, ref_type: ref.startsWith("refs/tags/") ? "tag" : "branch" },
-    inputs: { "full-verification": full, "warm-cache": warm },
+    inputs: { "full-verification": full, "warm-cache": warm, publish },
     needs: { changes: { result: changes, outputs: { rust, docs } } },
     cancelled: () => cancelled,
   })
@@ -177,18 +178,48 @@ test("only verified signed artifacts are used for publication", () => {
   assert.match(job(release, "release"), /name: release-dry-run/)
 })
 
-test("manual release dispatch never publishes, even when a tag was selected", () => {
+test("release publishes only from a tag, by push or an explicit publish input", () => {
   const publishing = job(release, "release")
   const publish = publishing.match(/- name: Publish release\r?\n\s+if: (.+)/)[1]
   const dryRun = publishing.match(/- name: Upload dry-run artifacts\r?\n\s+if: (.+)/)[1]
-  for (const [event, ref, expected] of [
-    ["push", "refs/tags/v2.9.3", true],
-    ["workflow_dispatch", "refs/tags/v2.9.3", false],
-    ["workflow_dispatch", "refs/heads/main", false],
+  const legacyFeed = publishing.match(/- name: Fetch legacy 1\.x feed\r?\n\s+if: (.+)/)[1]
+  for (const [event, ref, input, expected] of [
+    ["push", "refs/tags/v2.9.3", false, true],
+    ["workflow_dispatch", "refs/tags/v2.9.3", true, true],
+    ["workflow_dispatch", "refs/tags/v2.9.3", false, false],
+    ["workflow_dispatch", "refs/heads/main", false, false],
+    ["workflow_dispatch", "refs/heads/main", true, false],
   ]) {
-    assert.equal(evaluate(publish, { event, ref }), expected)
-    assert.equal(evaluate(dryRun, { event, ref }), !expected)
+    assert.equal(evaluate(publish, { event, ref, publish: input }), expected)
+    assert.equal(evaluate(legacyFeed, { event, ref, publish: input }), expected)
+    assert.equal(evaluate(dryRun, { event, ref, publish: input }), !expected)
   }
+  // Manual publishing defaults to off and preflight rejects anything but a vX.Y.Z tag.
+  assert.match(release, /      publish:\r?\n(?:        .+\r?\n)*        default: false/)
+  const guard = job(release, "preflight").match(/inputs\.publish[^\n]*-cnotmatch '([^']+)'/)
+  assert.ok(guard, "Missing preflight publish guard")
+  const stableTag = new RegExp(guard[1])
+  assert.equal(stableTag.test("refs/tags/v2.9.3"), true)
+  for (const ref of ["refs/heads/main", "refs/heads/v2.9.3", "refs/tags/v2.9.3-beta.1"]) {
+    assert.equal(stableTag.test(ref), false, ref)
+  }
+})
+
+test("start-release is manual, reuses release.mjs and hands publication to release.yml", () => {
+  const triggers = start.slice(start.indexOf("\non:\n"), start.indexOf("\nconcurrency:"))
+  assert.deepEqual([...triggers.matchAll(/^  ([\w-]+):/gm)].map((match) => match[1]), ["workflow_dispatch"])
+  const body = job(start, "start")
+  assert.match(body, /node scripts\/release\.mjs "\$VERSION" --yes/)
+  assert.match(body, /gh workflow run release\.yml .*--ref "\$TAG" -f publish=true/)
+  // The dry-run input must stop both the push and the release dispatch.
+  for (const name of ["Push version commit and tag", "Start release workflow"]) {
+    assert.match(body, new RegExp(`- name: ${name}\\r?\\n\\s+if: \\$\\{\\{ !inputs\\.dry-run \\}\\}`))
+  }
+  // User input reaches the shell only through env, and this workflow never signs or publishes.
+  for (const match of body.matchAll(/^        run: (.+(?:\r?\n {10}.*)*)/gm)) {
+    assert.doesNotMatch(match[1], /\$\{\{/)
+  }
+  assert.doesNotMatch(start, /secrets\.|gh release create|signer sign/)
 })
 
 test("shared compilation preserves production flags and exposes timings", () => {

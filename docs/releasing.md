@@ -35,9 +35,21 @@ npm run release -- patch --dry-run  # 계획만 출력
 
 자동화 회귀 검사는 `node --test scripts/release-version.test.mjs scripts/workflows.test.mjs`로 실행합니다. 버전 계산, 태그 문서 검사, 캐시 쓰기 범위와 서명·게시 의존성을 검증하며 공개 릴리스를 만들지 않습니다. 워크플로 YAML과 Actions 표현식은 문서 검사 잡의 `actionlint`로 검사합니다. 1.7.12가 아직 인식하지 못하는 GitHub의 기존 `queue: max` 구문 오류만 좁게 제외하고 나머지 검사는 유지합니다.
 
+### PC 없이 시작 (Actions)
+
+휴대폰 브라우저 등에서 Actions 탭의 [Start release](https://github.com/ara-hwang/araview/actions/workflows/start-release.yml)를 엽니다.
+
+1. Run workflow를 누르고 브랜치는 `main`으로 둡니다.
+2. 버전에 `X.Y.Z` 또는 `patch`, `minor`, `major`를 입력합니다. 계획만 보려면 dry-run을 켭니다.
+3. 실행하면 확인 질문 없이 공개 릴리스가 시작됩니다. 진행은 Release 워크플로에서 봅니다.
+
+`start-release.yml`은 위와 같은 `scripts/release.mjs`로 버전 커밋과 태그를 푸시하고, `release.yml`을 그 태그와 `publish` 입력으로 호출합니다. `GITHUB_TOKEN`으로 푸시한 태그는 `push` 트리거를 깨우지 않기 때문입니다. 버전 커밋에는 `main` CI가 따로 돌지 않지만 릴리스가 전체 검증을 합니다.
+
+태그까지 푸시됐는데 Release 실행이 생기지 않았으면 Start release를 다시 돌리지 않습니다. Release를 수동 실행하면서 그 태그를 고르고 `publish`를 켭니다. `main`에 봇의 푸시를 막는 보호 규칙을 두면 이 방법은 쓸 수 없습니다.
+
 ### 공통 확인
 
-- 트리거는 `v숫자.숫자.숫자` 태그 푸시입니다. 첫 단계에서 태그·`app/Cargo.toml`·`Cargo.lock` 버전과 `TAURI_SIGNING_PRIVATE_KEY` Secrets를 확인하고, 어긋나면 빌드 전에 실패합니다.
+- 트리거는 `v숫자.숫자.숫자` 태그 푸시 또는 그 태그에서 `publish`를 켠 수동 실행입니다. 첫 단계에서 태그·`app/Cargo.toml`·`Cargo.lock` 버전과 `TAURI_SIGNING_PRIVATE_KEY` Secrets를 확인하고, 어긋나면 빌드 전에 실패합니다.
 - 릴리스 자산은 `AraView-<버전>-setup.exe`, `update-feed.json`, 2.5.0 이하 설치본용 `latest-gpui.json`입니다. 검증·빌드 후 서명 잡이 서명된 아티팩트만 모아 릴리스를 한 번에 만듭니다.
 - 릴리스 본문은 `.github/RELEASE_TEMPLATE.md`를 채워 만듭니다. `{{CHANGES}}`(직전 정식 태그 이후 커밋을 접두사로 분류한 목록. 프리릴리스 태그는 기준에서 뺍니다), `{{COMPARE}}`(비교 링크) 자리표시자를 워크플로가 치환하므로, 문구를 바꾸려면 이 파일만 고치면 됩니다. 설치 안내는 본문에 넣지 않습니다. 앱의 업데이트 대화상자에는 변경 목록만 보입니다.
 - 릴리스 노트는 커밋 제목의 접두사로 자동 분류됩니다. `feat`는 "새 기능", `fix`는 "수정", `refactor`와 `perf`는 "개선", `feat!:`처럼 느낌표가 붙은 커밋은 "변경"에 들어갑니다. `docs`, `chore`, `ci`, `build`, `test`, `style`과 머지 커밋은 제외됩니다. 제목이 그대로 노출되므로 사용자에게 읽히는 문장으로 씁니다.
@@ -69,7 +81,7 @@ node scripts/bench.mjs compare crates/araview-core/benches/baselines/2.6.0.json
 
 ## 태그 없이 파이프라인 시험
 
-Actions 탭에서 Release 워크플로를 수동 실행(`workflow_dispatch`)하면 검증, Windows 빌드, 서명, 피드 생성까지 같은 과정을 돌리고 릴리스는 만들지 않습니다. 수동 실행에서 태그를 선택해도 게시하지 않으며, 실제 게시는 태그 `push`에서만 허용합니다. 설치 프로그램, `.sig`, `update-feed.json`, `latest-gpui.json`, `feed-notes.md`, `release-notes.md`가 `release-dry-run` 아티팩트로 남습니다. 워크플로나 빌드 스크립트를 고친 뒤 태그를 달기 전에 쓰세요.
+Actions 탭에서 Release 워크플로를 `publish`를 끈 채 수동 실행(`workflow_dispatch`)하면 검증, Windows 빌드, 서명, 피드 생성까지 같은 과정을 돌리고 릴리스는 만들지 않습니다. `publish`는 기본으로 꺼져 있고, 끄면 태그를 선택해도 게시하지 않습니다. 브랜치에서 `publish`를 켜면 첫 단계에서 실패합니다. 설치 프로그램, `.sig`, `update-feed.json`, `latest-gpui.json`, `feed-notes.md`, `release-notes.md`가 `release-dry-run` 아티팩트로 남습니다. 워크플로나 빌드 스크립트를 고친 뒤 태그를 달기 전에 쓰세요.
 
 ### main 캐시 예열과 시간 측정
 

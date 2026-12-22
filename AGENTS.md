@@ -4,7 +4,7 @@
 
 ## Guardrails
 
-- Release: run `npm run release` only when the user explicitly asks, because the tag push publishes a public release. Flow: `docs/releasing.md`.
+- Release: run `npm run release`, or dispatch the `Start release` workflow or `Release` with `publish`, only when the user explicitly asks, because each publishes a public release. Flow: `docs/releasing.md`.
 - Never move the user's mouse or take over their input for a runtime check unless they agreed; prefer headless tests and the dev control channel (`docs/playbooks.md` "Runtime check").
 - Agent memory lives in its own repo outside this one; never commit memory files here.
 
