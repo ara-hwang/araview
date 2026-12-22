@@ -57,6 +57,7 @@ use crate::i18n::{t, t_with};
 use crate::keys;
 use crate::picture::{Orientation, Picture};
 use crate::platform;
+use crate::reveal::{Edge, Reveal, slide};
 use crate::settings::{DockPosition, FitMode, MouseAction, SettingsStore, SortKey, ViewMode};
 
 /// 체커 배경은 두 테마 모두 20px 타일, 흰 바탕에 `#c7c7c7`로 고정한다(DESIGN.md).
@@ -87,6 +88,20 @@ const PEEK_BOTTOM_KEEP: f32 = 150.0;
 /// 홈 최근 목록 카드의 가로 폭(논리 px). 560px 목록에서 카드 두 장과 다음 카드
 /// 일부가 보여 스크롤할 거리를 암시한다.
 const RECENT_CARD_WIDTH: f32 = 240.0;
+
+/// 크롬과 오버레이의 등장·퇴장 상태(DESIGN.md Motion).
+#[derive(Default)]
+struct ChromeMotion {
+    /// 읽는 중인지와 목록 세대. 바뀌면 다른 화면이므로 전환 없이 맞춘다.
+    scene: Option<(bool, u64)>,
+    header: Reveal,
+    dock: Reveal,
+    status: Reveal,
+    info: Reveal,
+    grid: Reveal,
+    /// 재생 컨트롤 패널(애니메이션·동영상).
+    playback: Reveal,
+}
 
 enum ThumbState {
     Ready(PathBuf),
@@ -233,6 +248,7 @@ pub struct AraView {
     update_status: update::UpdateStatus,
     peek_top: bool,
     peek_bottom: bool,
+    motion: ChromeMotion,
     high_contrast: bool,
 }
 
@@ -379,6 +395,7 @@ impl AraView {
             update_status: Default::default(),
             peek_top: false,
             peek_bottom: false,
+            motion: ChromeMotion::default(),
             high_contrast: crate::platform::high_contrast(),
         };
         system::apply_theme(SettingsStore::global(cx).theme, window, cx);
@@ -1316,6 +1333,31 @@ impl AraView {
             cx.notify();
         }
     }
+
+    /// 크롬과 그리드의 전환을 한 프레임 진행한다. `shown`은 상단바, 도크, 상태바,
+    /// 정보 패널, 그리드 순서다. 홈을 드나들거나 목록이 바뀌면 전환 없이 맞춘다.
+    fn step_chrome(&mut self, shown: [bool; 5], reading: bool, window: &Window) {
+        let scene = Some((reading, self.list_gen));
+        let motion = &mut self.motion;
+        let snap = motion.scene != scene;
+        motion.scene = scene;
+        let parts = [
+            &mut motion.header,
+            &mut motion.dock,
+            &mut motion.status,
+            &mut motion.info,
+            &mut motion.grid,
+        ];
+        let now = Instant::now();
+        let reduced = snap || platform::reduced_motion();
+        let mut moving = false;
+        for (reveal, shown) in parts.into_iter().zip(shown) {
+            moving |= reveal.step(shown, now, reduced);
+        }
+        if moving {
+            window.request_animation_frame();
+        }
+    }
 }
 
 impl Render for AraView {
@@ -1349,28 +1391,65 @@ impl Render for AraView {
         // 애니메이션 이미지에서는 목록이 하나뿐이어도 도크 컨트롤(상태바 왼쪽)을 쓸 수
         // 있게 도크를 상태바와 함께 보여 준다.
         let show_dock = show_status && (self.list.len() > 1 || animated);
+        self.step_chrome(
+            [
+                !hide_header || self.peek_top,
+                // 접힌 도크는 그리지 않는다. 다시 펼치는 버튼은 상태바에만 둔다.
+                show_dock && dock_visible,
+                show_status,
+                reading && self.info_open,
+                self.grid_open(),
+            ],
+            reading,
+            window,
+        );
+        let motion = &self.motion;
+        let (header_motion, dock_motion, status_motion, info_motion, grid_motion) = (
+            motion.header,
+            motion.dock,
+            motion.status,
+            motion.info,
+            motion.grid,
+        );
 
-        let header = (!hide_header || self.peek_top)
-            .then(|| self.render_header(window, cx).into_any_element());
+        let header = header_motion.present().then(|| {
+            let header = self.render_header(window, cx).into_any_element();
+            slide(Edge::Top, HEADER_HEIGHT, &header_motion, header)
+        });
         let (flow_header, peek_header) = if hide_header {
             (None, header)
         } else {
             (header, None)
         };
-        // 접힌 도크는 그리지 않는다. 다시 펼치는 버튼은 상태바에만 둔다.
-        let dock = (show_dock && dock_visible).then(|| {
+        // 퇴장하는 크롬은 자리를 바로 내주고 읽기 영역 위에 겹쳐 빠져나간다. 읽기 영역은
+        // 전환마다 한 번만 다시 배치된다.
+        let float_dock = hide_all || dock_motion.leaving();
+        let float_status = hide_all || status_motion.leaving();
+        // 가로 도크는 함께 움직이는 상태바에 붙어 다닌다. 세로 도크는 길이가 프레임마다
+        // 바뀌지 않게 상태바 높이를 그대로 비운다.
+        let status_inset = match dock_position {
+            _ if !float_status => 0.0,
+            DockPosition::Bottom => STATUS_HEIGHT * status_motion.amount(),
+            _ => STATUS_HEIGHT,
+        };
+        let dock = dock_motion.present().then(|| {
+            let edge = match dock_position {
+                DockPosition::Top => Edge::Top,
+                DockPosition::Bottom => Edge::Bottom,
+                DockPosition::Left => Edge::Left,
+                DockPosition::Right => Edge::Right,
+            };
             let dock = self.render_dock(window, cx);
-            if hide_all {
+            let dock = slide(edge, self.dock_extent(cx), &dock_motion, dock);
+            if float_dock {
                 div()
                     .absolute()
                     .occlude()
                     .map(|overlay| match dock_position {
                         DockPosition::Top => overlay.top_0().left_0().right_0(),
-                        DockPosition::Bottom => {
-                            overlay.bottom(px(STATUS_HEIGHT)).left_0().right_0()
-                        }
-                        DockPosition::Left => overlay.top_0().bottom(px(STATUS_HEIGHT)).left_0(),
-                        DockPosition::Right => overlay.top_0().bottom(px(STATUS_HEIGHT)).right_0(),
+                        DockPosition::Bottom => overlay.bottom(px(status_inset)).left_0().right_0(),
+                        DockPosition::Left => overlay.top_0().bottom(px(status_inset)).left_0(),
+                        DockPosition::Right => overlay.top_0().bottom(px(status_inset)).right_0(),
                     })
                     .child(dock)
                     .into_any_element()
@@ -1378,19 +1457,46 @@ impl Render for AraView {
                 dock
             }
         });
-        let status = self.info.clone().filter(|_| show_status).map(|info| {
+        let status = self
+            .info
+            .clone()
+            .filter(|_| status_motion.present())
+            .map(|info| {
+                let status = div()
+                    .bg(cx.theme().background)
+                    .child(self.render_status(&info, cx))
+                    .into_any_element();
+                div()
+                    .flex_none()
+                    .when(float_status, |status| {
+                        status.absolute().bottom_0().left_0().right_0().occlude()
+                    })
+                    .child(slide(Edge::Bottom, STATUS_HEIGHT, &status_motion, status))
+                    .into_any_element()
+            });
+        let panel = info_motion.present().then(|| {
+            let panel = self.render_info_panel(cx).into_any_element();
             div()
                 .flex_none()
-                .bg(cx.theme().background)
-                .when(hide_all, |status| {
-                    status.absolute().bottom_0().left_0().right_0().occlude()
+                .h_full()
+                .when(info_motion.leaving(), |panel| {
+                    panel.absolute().top_0().right_0().occlude()
                 })
-                .child(self.render_status(&info, cx))
+                .child(slide(
+                    Edge::Right,
+                    info_panel::PANEL_WIDTH,
+                    &info_motion,
+                    panel,
+                ))
                 .into_any_element()
         });
-        let panel =
-            (reading && self.info_open).then(|| self.render_info_panel(cx).into_any_element());
-        let grid = self.grid_open().then(|| self.render_grid(window, cx));
+        let grid = grid_motion.present().then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .opacity(grid_motion.amount())
+                .child(self.render_grid(window, cx))
+        });
 
         let body: AnyElement = if reading {
             let view = cx.entity();
@@ -1410,18 +1516,19 @@ impl Render for AraView {
             } else {
                 viewport.into_any_element()
             };
-            // 평소에는 도크가 영역을 밀지만, 자동 숨김 중에는 절대 배치로 겹친다.
+            // 평소에는 도크가 영역을 밀지만, 자동 숨김·퇴장 중에는 절대 배치로 겹친다.
             let reading_area = match dock_position {
-                DockPosition::Top if !hide_all => v_flex().children(dock).child(viewport),
+                DockPosition::Top if !float_dock => v_flex().children(dock).child(viewport),
                 DockPosition::Top => v_flex().child(viewport).children(dock),
                 DockPosition::Bottom => v_flex().child(viewport).children(dock),
-                DockPosition::Left if !hide_all => {
+                DockPosition::Left if !float_dock => {
                     h_flex().items_stretch().children(dock).child(viewport)
                 }
                 DockPosition::Left => h_flex().items_stretch().child(viewport).children(dock),
                 DockPosition::Right => h_flex().items_stretch().child(viewport).children(dock),
             };
             h_flex()
+                .relative()
                 .flex_1()
                 .min_h_0()
                 .items_stretch()

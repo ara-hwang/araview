@@ -138,3 +138,47 @@ fn dock_hidden_shortcut_toggles_the_setting(cx: &mut TestAppContext) {
     assert!(press_d(&mut cx), "D hides the dock and status bar");
     assert!(!press_d(&mut cx), "D shows them again");
 }
+
+#[gpui::test]
+fn hidden_dock_leaves_over_a_reading_area_that_resizes_once(cx: &mut TestAppContext) {
+    let (mut cx, view) = viewer(cx);
+    // 렌더에는 읽는 중이라는 상태와 목록만 있으면 된다. 파일은 읽지 않는다.
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.list = Arc::new(vec![Arc::from("a"), Arc::from("b")]);
+            view.shown = vec![0];
+            cx.notify();
+        })
+    });
+    let draw = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |_, cx| cx.notify());
+            window.draw(cx).clear(cx);
+            let view = view.read(cx);
+            (view.motion.dock, view.viewport.get().size.height)
+        })
+    };
+    let (dock, with_dock) = draw(&mut cx);
+    assert_eq!(dock.amount(), 1., "the first frame does not animate");
+
+    cx.update(|window, cx| view.update(cx, |view, cx| view.toggle_dock_hidden(window, cx)));
+    let (dock, full) = draw(&mut cx);
+    assert!(dock.leaving(), "the dock is still drawn while it leaves");
+    assert!(full > with_dock, "the reading area grows at once");
+    let mut frames = 0;
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let (dock, height) = draw(&mut cx);
+        assert_eq!(height, full, "no resize during the exit");
+        if !dock.present() {
+            break;
+        }
+        frames += 1;
+        assert!(frames < 100, "the exit must finish");
+    }
+
+    cx.update(|window, cx| view.update(cx, |view, cx| view.toggle_dock_hidden(window, cx)));
+    let (dock, height) = draw(&mut cx);
+    assert!(dock.present() && dock.amount() < 1.);
+    assert_eq!(height, with_dock, "the dock reserves its place at once");
+}

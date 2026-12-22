@@ -1993,8 +1993,26 @@ impl AraView {
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_else(|| path.to_string())
             });
-        let video_controls_visible =
-            self.video_active() && overlay_visible(self.video_playing(), idle);
+        // 재생 컨트롤은 제자리에서 나타나고 사라진다. 재생할 대상이 없어지면 바로 뺀다.
+        let video_active = self.video_active();
+        let playing = if video_active {
+            self.video_playing()
+        } else {
+            self.anim.is_playing()
+        };
+        if video_active || self.has_animation(cx) {
+            if self.motion.playback.step(
+                overlay_visible(playing, idle),
+                Instant::now(),
+                platform::reduced_motion(),
+            ) {
+                window.request_animation_frame();
+            }
+        } else {
+            self.motion.playback.snap(false);
+        }
+        let playback = self.motion.playback;
+        let video_controls_visible = video_active && playback.present();
         let video_controls = if video_controls_visible {
             self.render_video_overlay(window, cx)
         } else {
@@ -2185,9 +2203,7 @@ impl AraView {
                     .child(self.nav_arrow(false, cx))
             })
             .when(
-                self.has_animation(cx)
-                    && !self.video_active()
-                    && overlay_visible(self.anim.is_playing(), idle),
+                self.has_animation(cx) && !video_active && playback.present(),
                 |area| {
                     area.child(
                         div()
@@ -2195,6 +2211,7 @@ impl AraView {
                             .bottom_3()
                             .left_3()
                             .right_3()
+                            .opacity(playback.amount())
                             .child(self.render_animation_overlay(cx)),
                     )
                 },
@@ -2207,6 +2224,7 @@ impl AraView {
                         .bottom_3()
                         .left_3()
                         .right_3()
+                        .opacity(playback.amount())
                         .child(controls),
                 )
             })
