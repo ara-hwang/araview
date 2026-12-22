@@ -322,15 +322,24 @@ export async function runVideoCheck(client, options = {}) {
     await look("subtitle text", '화면 아래 가운데에 "SRT 자막 1번" 글자가 깨지지 않고 보이나요?')
 
     // ----- 프레임 이동 (24fps, 한 프레임 약 0.042초) -----
+    // 일시정지 위치는 재생 시계라 프레임 중간일 수 있고, 엔진은 프레임 시작 시각으로 간다.
+    // 첫 이동은 프레임 경계에 맞추는 데 쓰고(제자리일 수도 있다), 두 번째 이동의 간격을 본다.
     let before = still.position
     await client.action("gifNextFrame")
     state = await waitState((s) => video(s)?.position > before + 0.01, 2000)
+    const aligned = video(state).position
+    await client.action("gifNextFrame")
+    state = await waitState((s) => video(s)?.position > aligned + 0.01, 2000)
     const next = video(state).position
-    step("next frame", next - before > 0.02 && next - before < 0.09, `position ${before} -> ${next}`)
+    step(
+      "next frame",
+      aligned - before > -0.005 && aligned - before < 0.09 && next - aligned > 0.02 && next - aligned < 0.09,
+      `position ${before} -> ${aligned} -> ${next}`,
+    )
     await client.action("gifPrevFrame")
     state = await waitState((s) => video(s)?.position < next - 0.01, 2000)
     const prev = video(state).position
-    step("previous frame", Math.abs(prev - before) < 0.03, `position ${next} -> ${prev} (expected ${before})`)
+    step("previous frame", next - prev > 0.02 && Math.abs(prev - aligned) < 0.02,`position ${next} -> ${prev} (expected ${aligned})`)
 
     // ----- 탐색 -----
     before = (await current()).position
