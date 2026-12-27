@@ -2,12 +2,12 @@
 /**
  * 릴리스 시작 스크립트: 버전 올리기, 커밋, 태그, 푸시를 한 번에 한다.
  *
- *   npm run release -- patch            main에서 다음 patch (minor|major 동일)
- *   npm run release -- 2.7.0            main에서 정확한 버전
- *   npm run release -- patch --dry-run  파일과 git을 건드리지 않고 계획만 출력
- *   npm run release -- patch --yes      확인 질문 생략
+ *   npm run release               main에서 오늘 날짜 버전으로 릴리스
+ *   npm run release -- --dry-run  파일과 git을 건드리지 않고 계획만 출력
+ *   npm run release -- --yes      확인 질문 생략
  *
- * 릴리스는 main 한 곳에서 낸다. 태그(vX.Y.Z)가 푸시되면
+ * 버전은 릴리스하는 날의 한국 시간 날짜로 정한다: YY.MMDD.R (R은 그날 몇 번째 릴리스인지).
+ * 릴리스는 main 한 곳에서 낸다. 태그(vYY.MMDD.R)가 푸시되면
  * .github/workflows/release.yml이 검증, 설치 프로그램 빌드와 서명, 릴리스 생성을
  * 이어받는다. 이 스크립트는 빌드나 릴리스를 직접 하지 않는다. 의존성 없이 Node
  * 표준 라이브러리만 쓴다.
@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const STABLE = /^\d+\.\d+\.\d+$/
-const PRERELEASE = /^(\d+)\.(\d+)\.(\d+)-beta\.(\d+)$/
+const RELEASE_TIME_ZONE = "Asia/Seoul"
 
 /** 사전 검사 실패. 메인 흐름이 잡아 `중단: ...`으로 알리고 exit 1로 끝낸다. */
 class ReleaseError extends Error {}
@@ -90,44 +90,31 @@ export function latestStable(tags) {
   return latest
 }
 
-/** 정식 버전에 patch/minor/major를 적용한다. */
-function bumpStable(version, request) {
-  const [major, minor, patch] = version.split(".").map(Number)
-  if (request === "major") return `${major + 1}.0.0`
-  if (request === "minor") return `${major}.${minor + 1}.0`
-  return `${major}.${minor}.${patch + 1}`
-}
-
 /**
- * 다음 버전을 계산한다. `stableTags`는 저장소의 태그 목록(정식이 아닌 태그는 무시)이다.
+ * `now`의 한국 시간 날짜로 다음 버전 `YY.MMDD.R`을 정한다. 실행하는 PC나 러너의 시간대는
+ * 결과에 영향을 주지 않는다.
  *
- * 베타 채널을 없애기 전에 낸 `X.Y.Z-beta.N`이 버전 파일에 남아 있을 수 있으므로 현재
- * 버전의 프리릴리스 접미사는 받아들인다. 이때 접미사를 뗀 `X.Y.Z`를 기준으로 하되,
- * 세미버전 관례대로 아직 정식으로 내지 않은 `X.Y.Z`는 건너뛰지 않는다(patch는 `X.Y.Z`,
- * `Z`가 0이면 minor도 `X.Y.Z`, `Y.Z`가 0이면 major도 `X.Y.Z`). 그 `X.Y.Z` 이상의 정식
- * 태그가 이미 있으면 그 태그에서 올린다.
- *
- * `patch|minor|major`는 현재 버전이 정식이면 그대로 올린다. 정확한 버전은 `X.Y.Z`
- * 형식이면 되고, 현재보다 커야 한다는 검사는 호출한 쪽이 한다.
+ * Cargo가 0으로 시작하는 숫자를 받지 않으므로 1~9월은 월의 앞자리 0을 뺀다(1월 5일은
+ * `27.105.R`). 월*100+일이라 날짜 순서와 숫자 순서가 같다. R은 `tags`에 있는 같은 날짜 태그
+ * 중 가장 큰 R의 다음 수이고, 없으면 1이다.
  */
-export function nextVersion(current, request, stableTags = []) {
-  const latest = latestStable(stableTags)
-  const released = (core) => latest !== null && compareVersions(latest, core) >= 0
-  const beta = PRERELEASE.exec(current)
-  if (!beta && !STABLE.test(current)) fail(`현재 버전을 해석하지 못했다: ${current}`)
-  const core = beta ? `${beta[1]}.${beta[2]}.${beta[3]}` : current
-
-  if (request === "patch" || request === "minor" || request === "major") {
-    if (!beta) return bumpStable(current, request)
-    if (released(core)) return bumpStable(latest, request)
-    const [, minor, patch] = core.split(".").map(Number)
-    if (request === "patch") return core
-    if (request === "minor" && patch === 0) return core
-    if (request === "major" && minor === 0 && patch === 0) return core
-    return bumpStable(core, request)
-  }
-  if (!STABLE.test(request ?? "")) fail(`버전은 X.Y.Z 또는 patch|minor|major 여야 한다: ${request}`)
-  return request
+export function nextVersion(now, tags = []) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: RELEASE_TIME_ZONE,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric"
+  }).formatToParts(now)
+  const part = (type) => Number(parts.find((p) => p.type === type).value)
+  const year = part("year") % 100
+  const monthDay = part("month") * 100 + part("day")
+  const sameDay = tags
+    .map((tag) => tag.trim().replace(/^v/, ""))
+    .filter((version) => STABLE.test(version))
+    .map((version) => version.split(".").map(Number))
+    .filter(([y, md]) => y === year && md === monthDay)
+    .map(([, , release]) => release)
+  return `${year}.${monthDay}.${Math.max(0, ...sameDay) + 1}`
 }
 
 // 버전 파일마다 "현재 값을 찾는 정규식"과 "바꿀 위치"를 한곳에 둔다.
@@ -163,11 +150,13 @@ async function main() {
   const args = process.argv.slice(2)
   const dryRun = args.includes("--dry-run")
   const yes = args.includes("--yes")
-  const target = args.find((a) => !a.startsWith("--"))
+  const unknown = args.find((a) => a !== "--dry-run" && a !== "--yes")
 
   const branch = git("rev-parse", "--abbrev-ref", "HEAD")
   if (branch !== "main") fail("main 브랜치에서만 릴리스한다.")
-  if (!target) fail("릴리스할 버전을 지정한다: patch, minor, major 또는 X.Y.Z")
+  if (unknown !== undefined) {
+    fail(`알 수 없는 인자: ${unknown}. 버전은 날짜로 정하므로 받지 않는다(--dry-run, --yes만 가능).`)
+  }
 
   const files = readVersions()
   const versions = new Set(files.map((f) => f.version))
@@ -175,30 +164,22 @@ async function main() {
     fail(`버전 파일이 서로 다르다: ${files.map((f) => `${f.path}=${f.version}`).join(", ")}`)
   }
   const current = files[0].version
-  if (!STABLE.test(current) && !PRERELEASE.test(current)) {
-    fail(`현재 버전은 X.Y.Z 이어야 한다(옛 베타 빌드는 X.Y.Z-beta.N 허용): ${current}`)
-  }
-  // 다음 버전은 이미 나간 정식 태그에 따라 달라지므로 태그를 먼저 받아 둔다.
+  if (!STABLE.test(current)) fail(`현재 버전을 해석하지 못했다: ${current}`)
+  // 그날 몇 번째 릴리스인지는 이미 나간 태그로 세므로 태그를 먼저 받아 둔다.
   git("fetch", "--quiet", "--tags", "origin")
   const tags = git("tag", "--list", "v*").split("\n")
-  const next = nextVersion(current, target, tags)
+  const next = nextVersion(new Date(), tags)
   const tag = `v${next}`
 
-  // 사전 검사. 하나라도 어긋나면 파일을 쓰기 전에 멈춘다. patch|minor|major는 현재 버전보다
-  // 커야 하고, 정확한 버전은 최신 정식 태그보다 크면 된다. 베타 채널을 없애면서 현재 버전보다
-  // 낮은 정식 버전으로 내려야 했던 이동(2.9.0-beta.5 -> 2.8.2)을 위해 정확한 버전만 기준을
-  // 최신 정식 태그로 둔다. 내려가는 경우는 계획에 한 줄 남긴다.
-  const exact = !["patch", "minor", "major"].includes(target)
+  // 사전 검사. 하나라도 어긋나면 파일을 쓰기 전에 멈춘다. 날짜가 뒤로 가면(PC 시계가 틀린
+  // 경우 등) 앱이 새 버전으로 보지 않으므로 막는다. 현재 버전과 같은 것은 버전 커밋은 있는데
+  // 태그만 없는 경우(태그를 지우고 다시 내는 경우)라 허용한다.
   const latest = latestStable(tags)
-  if (exact) {
-    if (latest !== null && compareVersions(next, latest) <= 0) {
-      fail(`새 버전 ${next}는 최신 정식 ${latest}보다 커야 한다.`)
-    }
-    if (compareVersions(next, current) <= 0) {
-      console.log(`참고: 현재 버전 ${current}보다 낮은 ${next}로 내린다.`)
-    }
-  } else if (compareVersions(next, current) <= 0) {
-    fail(`새 버전 ${next}는 현재 ${current}보다 커야 한다.`)
+  if (latest !== null && compareVersions(next, latest) <= 0) {
+    fail(`새 버전 ${next}는 최신 정식 ${latest}보다 커야 한다. PC 날짜를 확인한다.`)
+  }
+  if (compareVersions(next, current) < 0) {
+    fail(`새 버전 ${next}는 현재 ${current}보다 낮을 수 없다. PC 날짜를 확인한다.`)
   }
   if (git("status", "--porcelain")) fail("작업 트리에 커밋하지 않은 변경이 있다. 먼저 정리한다.")
   if (!gitQuiet("rev-parse", "--verify", `origin/${branch}`)) {
@@ -261,8 +242,11 @@ async function main() {
   })
   run(process.execPath, [join(ROOT, "scripts", "check-docs.mjs")], { stdio: "ignore" })
 
-  git("add", ...files.map((f) => f.path))
-  git("commit", "-m", `chore: 버전 ${next}`)
+  // 버전 파일이 이미 이 버전이면 커밋할 것이 없으므로 지금 커밋에 태그만 단다.
+  if (next !== current) {
+    git("add", ...files.map((f) => f.path))
+    git("commit", "-m", `chore: 버전 ${next}`)
+  }
   git("tag", "-a", tag, "-m", tag)
   execFileSync("git", ["push", "--atomic", "origin", branch, tag], { cwd: ROOT, stdio: "inherit" })
 
