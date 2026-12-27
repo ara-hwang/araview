@@ -1,8 +1,8 @@
 name: Release
 
-# `vX.Y.Z` 태그를 푸시하면 검증, Windows 빌드(설치 프로그램과 서명), GitHub 릴리스
+# `vYY.MMDD.R` 태그(날짜 버전, docs/releasing.md)를 푸시하면 검증, Windows 빌드(설치 프로그램과 서명), GitHub 릴리스
 # 생성까지 자동으로 돈다.
-#   npm run release -- 2.0.1     (main에서 릴리스)
+#   npm run release     (main에서 오늘 날짜로 릴리스)
 # PC가 없으면 Actions 탭의 Start release(start-release.yml)가 같은 스크립트를 돌리고 이
 # 워크플로를 태그와 `publish` 입력으로 호출한다.
 # 태그는 버전을 올린 커밋(app/Cargo.toml, Cargo.lock 2곳 일치)에 붙여야 하며,
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "공개 릴리스로 게시 (vX.Y.Z 태그를 선택했을 때만)"
+        description: "공개 릴리스로 게시 (vYY.MMDD.R 태그를 선택했을 때만)"
         type: boolean
         default: false
 
@@ -58,7 +58,7 @@ jobs:
           }
           # 수동 게시는 태그 푸시와 같은 형식의 정식 태그에서만 허용한다.
           if ("${{ inputs.publish }}" -eq "true" -and "${{ github.ref }}" -cnotmatch '^refs/tags/v\d+\.\d+\.\d+$') {
-            Write-Error "publish는 vX.Y.Z 태그를 선택했을 때만 쓸 수 있다: ${{ github.ref }}"
+            Write-Error "publish는 vYY.MMDD.R 태그를 선택했을 때만 쓸 수 있다: ${{ github.ref }}"
             exit 1
           }
           if ("${{ github.ref_type }}" -eq "tag") {
@@ -129,7 +129,7 @@ jobs:
           # git 한글 커밋 메시지가 깨지지 않게 stdout을 UTF-8로 디코드한다.
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $tag = "${{ steps.version.outputs.tag }}"
-          # 직전 릴리스는 같은 계보의 정식 태그(vX.Y.Z)만 고른다. 프리릴리스 태그를 기준으로 잡으면
+          # 직전 릴리스는 같은 계보의 정식 태그(v숫자.숫자.숫자)만 고른다. 프리릴리스 태그를 기준으로 잡으면
           # 다른 계보의 커밋이 섞여 노트가 어긋난다(v2.8.2 노트가 v2.9.0-beta.5 기준으로 만들어짐).
           $stableTags = @(git tag --list --merged "$tag^" --sort=-v:refname "v[0-9]*.[0-9]*.[0-9]*" |
             Where-Object { $_ -match '^v\d+\.\d+\.\d+$' })

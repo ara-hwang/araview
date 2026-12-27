@@ -96,7 +96,7 @@ pwsh scripts/araview-mcp.ps1   # 같은 도구를 MCP 서버(stdio)로
 pwsh scripts/Build-Installer.ps1     # Windows: NSIS 설치 프로그램
 
 # 릴리스 시작 (버전 올리기, 커밋, 태그, 푸시)
-npm run release -- <X.Y.Z|patch|minor|major>   # main
+npm run release                      # main, 버전은 오늘 날짜로 정함
 
 # 문서-코드 정합성 (버전, 확장자, 설정 키, plan)
 npm run docs:check

@@ -199,7 +199,9 @@ test("release publishes only from a tag, by push or an explicit publish input", 
   const guard = job(release, "preflight").match(/inputs\.publish[^\n]*-cnotmatch '([^']+)'/)
   assert.ok(guard, "Missing preflight publish guard")
   const stableTag = new RegExp(guard[1])
-  assert.equal(stableTag.test("refs/tags/v2.9.3"), true)
+  for (const ref of ["refs/tags/v2.9.3", "refs/tags/v26.1227.1", "refs/tags/v27.105.12"]) {
+    assert.equal(stableTag.test(ref), true, ref)
+  }
   for (const ref of ["refs/heads/main", "refs/heads/v2.9.3", "refs/tags/v2.9.3-beta.1"]) {
     assert.equal(stableTag.test(ref), false, ref)
   }
@@ -209,7 +211,7 @@ test("start-release is manual, reuses release.mjs and hands publication to relea
   const triggers = start.slice(start.indexOf("\non:\n"), start.indexOf("\nconcurrency:"))
   assert.deepEqual([...triggers.matchAll(/^  ([\w-]+):/gm)].map((match) => match[1]), ["workflow_dispatch"])
   const body = job(start, "start")
-  assert.match(body, /node scripts\/release\.mjs "\$VERSION" --yes/)
+  assert.match(body, /node scripts\/release\.mjs --yes/)
   assert.match(body, /gh workflow run release\.yml .*--ref "\$TAG" -f publish=true/)
   // The dry-run input must stop both the push and the release dispatch.
   for (const name of ["Push version commit and tag", "Start release workflow"]) {

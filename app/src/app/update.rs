@@ -914,6 +914,23 @@ mod tests {
         assert!(!is_newer("2.5.9", "2.6.0"));
     }
 
+    /// 날짜 버전(`YY.MMDD.R`, docs/releasing.md)은 옛 번호보다 높고 날짜와 순서대로 올라간다.
+    #[test]
+    fn date_versions_follow_old_numbers_and_the_calendar() {
+        // 옛 번호에서 넘어오기
+        assert!(is_newer("26.1227.1", "2.10.0"));
+        assert!(!is_newer("2.11.0", "26.1227.1"));
+        // 같은 날 다시 낸 릴리스
+        assert!(is_newer("26.1227.2", "26.1227.1"));
+        assert!(is_newer("26.1227.10", "26.1227.9"));
+        assert!(is_newer("26.1228.1", "26.1227.10"));
+        // 해가 바뀌고, 앞자리 0을 뺀 1~9월
+        assert!(is_newer("27.105.1", "26.1231.3"));
+        assert!(is_newer("27.201.1", "27.131.1"));
+        assert!(is_newer("27.1001.1", "27.930.1"));
+        assert!(!is_newer("27.930.1", "27.1001.1"));
+    }
+
     /// 베타 시절 버전이 설치된 사용자도 정식 릴리스로 올라갈 수 있게 프리릴리스 순서를 지킨다.
     #[test]
     fn prerelease_versions_compare_in_order() {

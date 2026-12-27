@@ -1,7 +1,7 @@
 name: Start release
 
-# PC 없이 릴리스를 시작한다. Actions 탭에서 브랜치 main과 버전을 골라 수동 실행하면
-# `npm run release`와 같은 스크립트가 버전 커밋과 태그를 만들어 푸시하고, 이어서
+# PC 없이 릴리스를 시작한다. Actions 탭에서 브랜치 main으로 수동 실행하면
+# `npm run release`와 같은 스크립트가 그날 날짜(한국 시간)로 버전 커밋과 태그를 만들어 푸시하고, 이어서
 # release.yml을 그 태그로 호출한다. 검증, 빌드, 서명, 게시는 모두 release.yml이 한다.
 #
 # GITHUB_TOKEN으로 푸시한 태그는 다른 워크플로의 push 트리거를 깨우지 않는다. 그래서
@@ -9,10 +9,6 @@ name: Start release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "버전: X.Y.Z 또는 patch, minor, major"
-        type: string
-        required: true
       dry-run:
         description: "계획만 출력 (커밋, 태그, 게시 없음)"
         type: boolean
@@ -48,19 +44,15 @@ jobs:
           node-version: 24
 
       - name: Show release plan
-        env:
-          VERSION: ${{ inputs.version }}
-        run: node scripts/release.mjs "$VERSION" --dry-run
+        run: node scripts/release.mjs --dry-run
 
       - name: Push version commit and tag
         if: ${{ !inputs.dry-run }}
         id: push
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          node scripts/release.mjs "$VERSION" --yes
+          node scripts/release.mjs --yes
           echo "tag=$(git describe --exact-match --tags HEAD)" >> "$GITHUB_OUTPUT"
 
       # 여기서 실패하면 태그는 이미 있으므로 이 워크플로를 다시 돌리지 않는다. Release
