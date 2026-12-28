@@ -17,7 +17,7 @@ devtools = ["dep:gpui-devtools", "gpui-kit/inspector"]
 
 [dependencies]
 gpui-kit = "1.0"
-gpui-devtools = { version = "0.8", optional = true }
+gpui-devtools = { version = "0.9", optional = true }
 araview-core = { path = "../crates/araview-core" }
 anyhow = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
@@ -26,7 +26,7 @@ log = "0.4"
 env_logger = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-smallvec = "1"
+smallvec = "2"
 raw-window-handle = "0.6"
 ureq = { version = "3", features = ["platform-verifier"] }
 # GPUI Kit 기본 아이콘도 소스 경로 없이 개발 빌드에서 읽을 수 있게 포함한다.
